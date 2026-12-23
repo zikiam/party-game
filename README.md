@@ -3,7 +3,7 @@
 Party game estilo Jackbox: a **TV/notebook é a tela principal** e o **celular de
 cada jogador é o controle** — sem instalar nada, é só escanear o QR Code.
 
-## Como jogar (etapa atual: conexão e lobby)
+## Como jogar
 
 1. Abra o site na TV/notebook e clique em **Sou a TV** (rota `/tv`).
    Uma sala com código de 4 letras é criada e o QR Code aparece na tela.
@@ -11,7 +11,12 @@ cada jogador é o controle** — sem instalar nada, é só escanear o QR Code.
    escolhe nome, avatar e cor, e entra. Quem não escanear pode abrir `/jogar`
    e digitar o código manualmente.
 3. Os jogadores aparecem na TV em tempo real. O host clica em **Iniciar Jogo**
-   e todos os celulares recebem o aviso na hora.
+   e começa a **Forca**: a TV mostra o boneco, os traços da palavra, as letras
+   erradas, o placar e de quem é a vez. No celular, quem está na vez usa o
+   teclado A-Z ou chuta a palavra inteira; os demais veem de quem é a vez e o
+   placar. São 50 palavras em português com dica de categoria, turnos em
+   rodízio, 6 erros até enforcar e pontos por letra (+10), palavra inteira
+   (+50) e completar a palavra (+30 de bônus). O placar acumula entre rodadas.
 
 ## Rodando localmente
 

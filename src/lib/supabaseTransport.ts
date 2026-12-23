@@ -1,5 +1,6 @@
 import { createClient, type RealtimeChannel, type SupabaseClient } from '@supabase/supabase-js'
 import type {
+  GameAction,
   HostEvents,
   HostSession,
   Player,
@@ -55,6 +56,7 @@ function readPresence(channel: RealtimeChannel): {
 export function createSupabaseHost(code: string, events: HostEvents): HostSession {
   const supabase = getClient()
   let roomState: RoomState = 'lobby'
+  let lastGame: unknown = null
   let closed = false
 
   const channel = supabase.channel(`party-room:${code}`, {
@@ -71,16 +73,34 @@ export function createSupabaseHost(code: string, events: HostEvents): HostSessio
       payload: { state: roomState },
     })
   }
+  const broadcastGame = () => {
+    void channel.send({
+      type: 'broadcast',
+      event: 'game_state',
+      payload: { game: lastGame },
+    })
+  }
 
   channel
     .on('presence', { event: 'sync' }, () => {
       events.onPlayers(readPresence(channel).players)
     })
     .on('presence', { event: 'join' }, () => {
-      // Alguém entrou: garante que receba o estado atual da sala.
+      // Alguém entrou: garante que receba o estado atual da sala e do jogo.
       broadcastState()
+      if (lastGame) broadcastGame()
     })
-    .on('broadcast', { event: 'state_request' }, () => broadcastState())
+    .on('broadcast', { event: 'state_request' }, () => {
+      broadcastState()
+      if (lastGame) broadcastGame()
+    })
+    .on('broadcast', { event: 'player_action' }, ({ payload }) => {
+      const { playerId, action } = payload as {
+        playerId: string
+        action: GameAction
+      }
+      if (playerId && action) events.onAction?.(playerId, action)
+    })
     .subscribe((status) => {
       if (closed) return
       if (status === 'SUBSCRIBED') {
@@ -100,6 +120,10 @@ export function createSupabaseHost(code: string, events: HostEvents): HostSessio
       roomState = state
       announce() // presença carrega o estado p/ quem entrar depois
       broadcastState() // broadcast avisa quem já está dentro, na hora
+    },
+    broadcastGame(game) {
+      lastGame = game
+      broadcastGame()
     },
     close() {
       closed = true
@@ -149,6 +173,9 @@ export function joinSupabaseRoom(
       events.onStatus('online')
       events.onRoom(lastState, lastPlayers)
     })
+    .on('broadcast', { event: 'game_state' }, ({ payload }) => {
+      events.onGame?.((payload as { game: unknown }).game)
+    })
     .subscribe((status) => {
       if (closed) return
       if (status === 'SUBSCRIBED') {
@@ -162,6 +189,13 @@ export function joinSupabaseRoom(
   events.onStatus('connecting')
 
   return {
+    sendAction(action) {
+      void channel.send({
+        type: 'broadcast',
+        event: 'player_action',
+        payload: { playerId: player.id, action },
+      })
+    },
     leave() {
       closed = true
       window.clearTimeout(notFoundTimer)

@@ -1,6 +1,11 @@
 import { useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
+import {
+  isHangmanPublicState,
+  type HangmanPublicState,
+} from '../game/hangman'
 import { joinRoom } from '../lib/transport'
+import HangmanPhone from './HangmanPhone'
 import {
   isValidRoomCode,
   type ConnStatus,
@@ -57,6 +62,8 @@ export default function PlayerPage() {
   const [status, setStatus] = useState<ConnStatus>('connecting')
   const [roomState, setRoomState] = useState<RoomState>('lobby')
   const [players, setPlayers] = useState<Player[]>([])
+  const [game, setGame] = useState<HangmanPublicState | null>(null)
+  const [myId, setMyId] = useState('')
   const [formError, setFormError] = useState('')
   const sessionRef = useRef<PlayerSession | null>(null)
   const joinedAtRef = useRef(0)
@@ -93,12 +100,18 @@ export default function PlayerPage() {
     setStep('in-room')
     setStatus('connecting')
     setRoomState('lobby')
+    setGame(null)
+    setMyId(player.id)
     sessionRef.current?.leave()
     sessionRef.current = joinRoom(cleanCode, player, {
       onStatus: setStatus,
       onRoom: (state, list) => {
         setRoomState(state)
         setPlayers(list)
+        if (state === 'lobby') setGame(null)
+      },
+      onGame: (value) => {
+        setGame(isHangmanPublicState(value) ? value : null)
       },
     })
   }
@@ -109,6 +122,7 @@ export default function PlayerPage() {
     joinedAtRef.current = 0
     setStep('profile')
     setPlayers([])
+    setGame(null)
   }
 
   if (step === 'in-room') {
@@ -141,12 +155,19 @@ export default function PlayerPage() {
             </>
           )}
 
-          {status === 'online' && roomState === 'started' && (
+          {status === 'online' && roomState === 'started' && game && (
+            <HangmanPhone
+              game={game}
+              players={players}
+              myId={myId}
+              onAction={(action) => sessionRef.current?.sendAction(action)}
+            />
+          )}
+
+          {status === 'online' && roomState === 'started' && !game && (
             <>
               <p className="phone-big">O jogo começou! 🚀</p>
-              <p className="muted">
-                Olhe para a TV — seu controle aparece aqui na próxima etapa.
-              </p>
+              <p className="muted">Preparando a Forca…</p>
             </>
           )}
 

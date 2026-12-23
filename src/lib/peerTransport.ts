@@ -1,6 +1,7 @@
 import Peer, { type DataConnection } from 'peerjs'
 import {
   RoomCodeTakenError,
+  type GameAction,
   type HostEvents,
   type HostSession,
   type Player,
@@ -21,11 +22,13 @@ const PEER_PREFIX = 'maiki-party-v1-'
 const hostPeerId = (code: string) => `${PEER_PREFIX}${code.toLowerCase()}`
 
 type HostMessage =
-  | { type: 'welcome' | 'room'; state: RoomState; players: Player[] }
+  | { type: 'welcome' | 'room'; state: RoomState; players: Player[]; game: unknown }
+  | { type: 'game'; game: unknown }
   | { type: 'pong' }
 
 type PlayerMessage =
   | { type: 'join'; player: Player }
+  | { type: 'action'; action: GameAction }
   | { type: 'leave' }
   | { type: 'ping' }
 
@@ -36,6 +39,7 @@ export function createPeerHost(code: string, events: HostEvents): Promise<HostSe
     const conns = new Map<string, DataConnection>()
     const lastSeen = new Map<string, number>()
     let roomState: RoomState = 'lobby'
+    let lastGame: unknown = null
     let settled = false
     let closed = false
 
@@ -43,7 +47,12 @@ export function createPeerHost(code: string, events: HostEvents): Promise<HostSe
       [...players.values()].sort((a, b) => a.joinedAt - b.joinedAt)
 
     const broadcast = () => {
-      const msg: HostMessage = { type: 'room', state: roomState, players: roster() }
+      const msg: HostMessage = {
+        type: 'room',
+        state: roomState,
+        players: roster(),
+        game: lastGame,
+      }
       for (const conn of conns.values()) if (conn.open) conn.send(msg)
       events.onPlayers(roster())
     }
@@ -80,6 +89,11 @@ export function createPeerHost(code: string, events: HostEvents): Promise<HostSe
           roomState = state
           broadcast()
         },
+        broadcastGame(game) {
+          lastGame = game
+          const msg: HostMessage = { type: 'game', game }
+          for (const conn of conns.values()) if (conn.open) conn.send(msg)
+        },
         close() {
           closed = true
           window.clearInterval(sweeper)
@@ -106,9 +120,13 @@ export function createPeerHost(code: string, events: HostEvents): Promise<HostSe
             type: 'welcome',
             state: roomState,
             players: roster(),
+            game: lastGame,
           }
           conn.send(welcome)
           broadcast()
+        } else if (msg.type === 'action' && playerId) {
+          lastSeen.set(playerId, Date.now())
+          events.onAction?.(playerId, msg.action)
         } else if (msg.type === 'ping' && playerId) {
           lastSeen.set(playerId, Date.now())
           conn.send({ type: 'pong' } satisfies HostMessage)
@@ -208,6 +226,9 @@ export function joinPeerRoom(
           attempts = 0
           events.onStatus('online')
           events.onRoom(msg.state, msg.players)
+          events.onGame?.(msg.game)
+        } else if (msg.type === 'game') {
+          events.onGame?.(msg.game)
         }
       })
 
@@ -239,6 +260,13 @@ export function joinPeerRoom(
   connect()
 
   return {
+    sendAction(action) {
+      try {
+        conn?.send({ type: 'action', action } satisfies PlayerMessage)
+      } catch {
+        /* conexão caiu: a reconexão automática cuida do resto */
+      }
+    },
     leave() {
       closed = true
       window.clearTimeout(retryTimer)

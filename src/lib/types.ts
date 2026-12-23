@@ -22,23 +22,35 @@ export type ConnStatus =
   | 'not-found'
   | 'error'
 
+/** Ação enviada pelo celular para a TV (ex.: chute de letra na Forca). */
+export type GameAction =
+  | { type: 'guess-letter'; letter: string }
+  | { type: 'guess-word'; word: string }
+
 export interface HostEvents {
   onPlayers: (players: Player[]) => void
   onStatus: (status: ConnStatus) => void
+  /** Ação de um jogador conectado. A TV é a autoridade do jogo. */
+  onAction?: (playerId: string, action: GameAction) => void
 }
 
 export interface PlayerEvents {
   /** Estado da sala + lista de jogadores, sempre que algo mudar. */
   onRoom: (state: RoomState, players: Player[]) => void
   onStatus: (status: ConnStatus) => void
+  /** Estado público do jogo, transmitido pela TV. */
+  onGame?: (game: unknown) => void
 }
 
 export interface HostSession {
   setRoomState: (state: RoomState) => void
+  /** Transmite o estado público do jogo para todos os celulares. */
+  broadcastGame: (game: unknown) => void
   close: () => void
 }
 
 export interface PlayerSession {
+  sendAction: (action: GameAction) => void
   leave: () => void
 }
 
