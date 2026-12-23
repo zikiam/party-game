@@ -10,13 +10,18 @@ cada jogador é o controle** — sem instalar nada, é só escanear o QR Code.
 2. Cada jogador escaneia o QR Code com o celular (rota `/jogar?sala=CODIGO`),
    escolhe nome, avatar e cor, e entra. Quem não escanear pode abrir `/jogar`
    e digitar o código manualmente.
-3. Os jogadores aparecem na TV em tempo real. O host clica em **Iniciar Jogo**
-   e começa a **Forca**: a TV mostra o boneco, os traços da palavra, as letras
+3. Os jogadores aparecem na TV em tempo real. No lobby, o host escolhe o jogo
+   no menu (**Jogo da Forca** ou **Jogo da Velha**) e clica em iniciar.
+   Na **Forca**: a TV mostra o boneco, os traços da palavra, as letras
    erradas, o placar e de quem é a vez. No celular, quem está na vez usa o
    teclado A-Z ou chuta a palavra inteira; os demais veem de quem é a vez e o
    placar. São 50 palavras em português com dica de categoria, turnos em
    rodízio, 6 erros até enforcar e pontos por letra (+10), palavra inteira
    (+50) e completar a palavra (+30 de bônus). O placar acumula entre rodadas.
+   No **Jogo da Velha**, os dois primeiros jogadores são X e O (os demais
+   assistem), cada um joga tocando numa casa do tabuleiro no celular, a TV
+   mostra o tabuleiro grande com a linha vencedora destacada, vitória vale
+   +100, empate +30 para cada um, e a revanche alterna quem começa.
 
 ## Rodando localmente
 
@@ -69,4 +74,6 @@ src/
   lib/supabaseTransport.ts
   lib/peerTransport.ts
   lib/types.ts
+  game/hangman.ts        lógica da Forca (50 palavras)
+  game/tictactoe.ts      lógica do Jogo da Velha
 ```

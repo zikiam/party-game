@@ -79,6 +79,7 @@ export type HangmanPhase = 'playing' | 'round-over'
 
 /** Estado interno da TV — inclui a palavra secreta. Nunca sai da TV. */
 export interface HangmanState {
+  game: 'forca'
   round: number
   phase: HangmanPhase
   word: string
@@ -160,6 +161,7 @@ export function createRound(options: {
     options.players.find((p) => p.id === options.currentPlayerId) ??
     options.players[0]
   return {
+    game: 'forca',
     round: options.round,
     phase: 'playing',
     word,
@@ -207,7 +209,7 @@ function isWordComplete(state: HangmanState): boolean {
 export function applyGuess(
   state: HangmanState,
   playerId: string,
-  action: GameAction,
+  action: Exclude<GameAction, { type: 'place-mark' }>,
   players: Player[],
 ): HangmanState | null {
   if (state.phase !== 'playing') return null

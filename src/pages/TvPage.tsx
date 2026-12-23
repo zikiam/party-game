@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { QRCodeSVG } from 'qrcode.react'
 import HangmanFigure from '../components/HangmanFigure'
 import Scoreboard from '../components/Scoreboard'
+import TicTacToeBoard from '../components/TicTacToeBoard'
 import {
   applyGuess,
   createRound,
@@ -9,6 +10,11 @@ import {
   toPublicState,
   type HangmanState,
 } from '../game/hangman'
+import {
+  applyMove,
+  createMatch,
+  type TicTacToeState,
+} from '../game/tictactoe'
 import { createHost, transportName } from '../lib/transport'
 import {
   RoomCodeTakenError,
@@ -39,30 +45,66 @@ const STATUS_LABEL: Record<ConnStatus, string> = {
   error: 'Erro de conexão',
 }
 
+type SelectedGame = 'forca' | 'velha'
+type AnyGameState = HangmanState | TicTacToeState
+
+const GAME_MENU: {
+  id: SelectedGame
+  emoji: string
+  name: string
+  description: string
+  minPlayers: number
+}[] = [
+  {
+    id: 'forca',
+    emoji: '🪢',
+    name: 'Jogo da Forca',
+    description: 'Adivinhe a palavra letra por letra',
+    minPlayers: 1,
+  },
+  {
+    id: 'velha',
+    emoji: '❌⭕',
+    name: 'Jogo da Velha',
+    description: 'Duelo clássico para 2 jogadores',
+    minPlayers: 2,
+  },
+]
+
 export default function TvPage() {
   const [code, setCode] = useState(initialCode)
   const [players, setPlayers] = useState<Player[]>([])
   const [status, setStatus] = useState<ConnStatus>('connecting')
   const [roomState, setRoomState] = useState<RoomState>('lobby')
   const [copied, setCopied] = useState(false)
-  const [game, setGame] = useState<HangmanState | null>(null)
+  const [game, setGame] = useState<AnyGameState | null>(null)
+  const [selectedGame, setSelectedGame] = useState<SelectedGame>('forca')
   const sessionRef = useRef<HostSession | null>(null)
   const retriesRef = useRef(0)
   // Espelhos em ref para os callbacks do transporte nunca lerem estado velho.
   const playersRef = useRef<Player[]>([])
-  const gameRef = useRef<HangmanState | null>(null)
+  const gameRef = useRef<AnyGameState | null>(null)
 
-  const updateGame = useCallback((next: HangmanState | null) => {
+  const updateGame = useCallback((next: AnyGameState | null) => {
     gameRef.current = next
     setGame(next)
-    sessionRef.current?.broadcastGame(next ? toPublicState(next) : null)
+    sessionRef.current?.broadcastGame(
+      next ? (next.game === 'forca' ? toPublicState(next) : next) : null,
+    )
   }, [])
 
   const handleAction = useCallback(
     (playerId: string, action: GameAction) => {
       const current = gameRef.current
       if (!current) return
-      const next = applyGuess(current, playerId, action, playersRef.current)
+      const next =
+        current.game === 'forca'
+          ? action.type === 'place-mark'
+            ? null
+            : applyGuess(current, playerId, action, playersRef.current)
+          : action.type === 'place-mark'
+            ? applyMove(current, playerId, action.cell, playersRef.current)
+            : null
       if (next) updateGame(next)
     },
     [updateGame],
@@ -86,6 +128,7 @@ export default function TvPage() {
         const current = gameRef.current
         if (
           current &&
+          current.game === 'forca' &&
           current.phase === 'playing' &&
           current.currentPlayerId &&
           !list.some((p) => p.id === current.currentPlayerId) &&
@@ -139,6 +182,18 @@ export default function TvPage() {
   }
 
   const startGame = () => {
+    if (selectedGame === 'velha') {
+      const match = createMatch({
+        round: 1,
+        players: playersRef.current,
+        scores: {},
+        starterId: playersRef.current[0]?.id ?? null,
+      })
+      if (!match) return
+      changeRoomState('started')
+      updateGame(match)
+      return
+    }
     changeRoomState('started')
     updateGame(
       createRound({
@@ -154,6 +209,21 @@ export default function TvPage() {
   const nextRound = () => {
     const current = gameRef.current
     if (!current) return
+    if (current.game === 'velha') {
+      // Revanche: quem não começou a partida anterior começa a próxima.
+      const starterId =
+        current.starterId === current.marks.X
+          ? current.marks.O
+          : current.marks.X
+      const match = createMatch({
+        round: current.round + 1,
+        players: playersRef.current,
+        scores: current.scores,
+        starterId,
+      })
+      if (match) updateGame(match)
+      return
+    }
     updateGame(
       createRound({
         round: current.round + 1,
@@ -243,23 +313,105 @@ export default function TvPage() {
               </ul>
             )}
 
-            <button
-              className="btn btn-start"
-              disabled={players.length === 0 || status !== 'online'}
-              onClick={startGame}
-            >
-              ▶ Iniciar Jogo
-            </button>
-            {players.length === 0 && (
-              <p className="muted center">O botão libera quando o primeiro jogador entrar.</p>
-            )}
+            <div className="game-menu" role="radiogroup" aria-label="Escolha o jogo">
+              {GAME_MENU.map((option) => (
+                <button
+                  key={option.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={selectedGame === option.id}
+                  className={`game-card ${selectedGame === option.id ? 'game-card-selected' : ''}`}
+                  onClick={() => setSelectedGame(option.id)}
+                >
+                  <span className="game-card-emoji">{option.emoji}</span>
+                  <strong>{option.name}</strong>
+                  <span className="muted">{option.description}</span>
+                  {selectedGame === option.id && (
+                    <span className="game-card-check">✓ selecionado</span>
+                  )}
+                </button>
+              ))}
+            </div>
+
+            {(() => {
+              const option = GAME_MENU.find((g) => g.id === selectedGame)!
+              const missing = option.minPlayers - players.length
+              return (
+                <>
+                  <button
+                    className="btn btn-start"
+                    disabled={missing > 0 || status !== 'online'}
+                    onClick={startGame}
+                  >
+                    ▶ Iniciar {option.name}
+                  </button>
+                  {missing > 0 && (
+                    <p className="muted center">
+                      {players.length === 0
+                        ? 'O botão libera quando o primeiro jogador entrar.'
+                        : `O ${option.name} precisa de ${option.minPlayers} jogadores — falta ${missing}.`}
+                    </p>
+                  )}
+                  {selectedGame === 'velha' && players.length > 2 && (
+                    <p className="muted center">
+                      Os dois primeiros jogam (X e O); os demais assistem.
+                    </p>
+                  )}
+                </>
+              )
+            })()}
           </div>
         </section>
       ) : (
         <section className="tv-game">
           {game ? (
             <>
-              <div className="tv-game-main">
+              <div className={`tv-game-main ${game.game === 'velha' ? 'tv-game-main-velha' : ''}`}>
+                {game.game === 'velha' ? (
+                  <div className="tv-game-center">
+                    <p className="game-category">
+                      ❌⭕ Jogo da Velha · Partida {game.round}
+                    </p>
+                    <p className="ttt-duel ttt-duel-tv">
+                      {(() => {
+                        const x = players.find((pl) => pl.id === game.marks.X)
+                        const o = players.find((pl) => pl.id === game.marks.O)
+                        return (
+                          <>
+                            <span className="ttt-x-text">X</span> {x?.avatar} {x?.name ?? '—'}
+                            {'  ×  '}
+                            <span className="ttt-o-text">O</span> {o?.avatar} {o?.name ?? '—'}
+                          </>
+                        )
+                      })()}
+                    </p>
+                    <TicTacToeBoard
+                      board={game.board}
+                      winningLine={game.winningLine}
+                      large
+                    />
+                    <p className="game-message">{game.lastMessage}</p>
+                    {game.phase === 'playing' ? (
+                      <p className="turn-banner">
+                        {(() => {
+                          const current = players.find(
+                            (pl) => pl.id === game.currentPlayerId,
+                          )
+                          return current
+                            ? `${current.avatar} Vez de ${current.name} (${game.marks.X === current.id ? 'X' : 'O'})`
+                            : 'Aguardando jogador reconectar…'
+                        })()}
+                      </p>
+                    ) : (
+                      <div className="btn-row">
+                        <button className="btn btn-start" onClick={nextRound}>
+                          Revanche →
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                ) : (
+                  <>
                 <div className="tv-game-figure">
                   <HangmanFigure errors={game.errors} />
                   <p className="errors-label">
@@ -318,6 +470,8 @@ export default function TvPage() {
                     </div>
                   )}
                 </div>
+                  </>
+                )}
 
                 <Scoreboard
                   players={players}
