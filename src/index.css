@@ -686,7 +686,6 @@ input {
   border: 2px solid var(--accent-2);
   color: #ffb3c9;
   font-weight: 700;
-  text-decoration: line-through;
 }
 
 .turn-banner {
@@ -852,7 +851,6 @@ input {
 .key-wrong {
   background: rgba(255, 93, 143, 0.25);
   color: #ffb3c9;
-  text-decoration: line-through;
 }
 
 .word-guess {
