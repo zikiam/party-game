@@ -21,10 +21,14 @@ cada jogador é o controle** — sem instalar nada, é só escanear o QR Code.
    boneco e os erros dos rivais. São 50 palavras em português com dica de
    categoria e pontos por letra (+10 por ocorrência), palavra inteira (+50)
    e completar a palavra (+30 de bônus). O placar acumula entre rodadas.
-   No **Jogo da Velha**, os dois primeiros jogadores são X e O (os demais
-   assistem), cada um joga tocando numa casa do tabuleiro no celular, a TV
-   mostra o tabuleiro grande com a linha vencedora destacada, vitória vale
-   +100, empate +30 para cada um, e a revanche alterna quem começa.
+   No **Jogo da Velha**, os dois primeiros da fila são X e O e os demais
+   assistem pelo celular; cada um joga tocando numa casa do tabuleiro
+   (casas ocupadas desabilitadas), a TV mostra o tabuleiro grande, quem é
+   X/O, a vez, a fila de espectadores e a linha vencedora destacada.
+   Vitória vale +100 e empate +30 para cada um. Na próxima partida há
+   rotação: o vencedor fica, o perdedor vai para o fim da fila e o próximo
+   espectador entra como desafiante (no empate, quem sai é o X); com só 2
+   jogadores é revanche, alternando quem começa. O placar acumula.
 
 ## Rodando localmente
 

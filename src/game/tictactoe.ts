@@ -2,7 +2,9 @@ import type { Player } from '../lib/types'
 
 /**
  * Jogo da Velha — lógica pura, executada na TV (autoridade do jogo).
- * Os dois primeiros jogadores da sala são X e O; os demais assistem.
+ * Os dois primeiros da fila jogam (X e O); os demais assistem e rotacionam:
+ * o vencedor fica, o perdedor vai para o fim da fila e o próximo espectador
+ * entra como desafiante. No empate, quem sai é o X.
  */
 
 export const POINTS_WIN = 100
@@ -29,6 +31,8 @@ export interface TicTacToeState {
   board: Cell[]
   /** IDs dos jogadores de cada símbolo. */
   marks: Record<Mark, string>
+  /** Fila da sala: os dois primeiros jogam, o resto assiste na ordem. */
+  queue: string[]
   currentPlayerId: string
   starterId: string
   scores: Record<string, number>
@@ -56,8 +60,17 @@ export function createMatch(options: {
   players: Player[]
   scores: Record<string, number>
   starterId: string | null
+  /** Fila de rotação; sem ela, vale a ordem de entrada na sala. */
+  queue?: string[]
 }): TicTacToeState | null {
-  const [first, second] = options.players
+  const byId = new Map(options.players.map((p) => [p.id, p]))
+  const queued = (options.queue ?? []).filter((id) => byId.has(id))
+  const newcomers = options.players
+    .map((p) => p.id)
+    .filter((id) => !queued.includes(id))
+  const queue = [...queued, ...newcomers]
+  const first = byId.get(queue[0])
+  const second = byId.get(queue[1])
   if (!first || !second) return null
   const starter =
     options.starterId === second.id ? second : first
@@ -67,6 +80,7 @@ export function createMatch(options: {
     phase: 'playing',
     board: Array<Cell>(9).fill(null),
     marks: { X: first.id, O: second.id },
+    queue,
     currentPlayerId: starter.id,
     starterId: starter.id,
     scores: { ...options.scores },
@@ -149,4 +163,32 @@ export function applyMove(
       ? `${player?.name ?? 'Jogador'} jogou ${mark}. Vez de ${opponent.name}.`
       : state.lastMessage,
   }
+}
+
+/**
+ * Fila da próxima partida: o vencedor fica (no empate fica o O), o próximo
+ * espectador entra como desafiante e quem perdeu vai para o fim da fila.
+ * Quem entrou na sala no meio da partida entra na fila antes do perdedor.
+ * Com só 2 jogadores, a fila não muda (revanche).
+ */
+export function nextQueue(state: TicTacToeState, players: Player[]): string[] {
+  const connected = new Set(players.map((p) => p.id))
+  const queue = state.queue.filter((id) => connected.has(id))
+  const newcomers = players
+    .map((p) => p.id)
+    .filter((id) => !queue.includes(id))
+  if (queue.length + newcomers.length <= 2) return [...queue, ...newcomers]
+
+  const stayer = state.winnerId ?? state.marks.O
+  const loser = stayer === state.marks.X ? state.marks.O : state.marks.X
+  const spectators = queue.filter(
+    (id) => id !== state.marks.X && id !== state.marks.O,
+  )
+  const challenger = spectators[0] ?? newcomers[0]
+  const rest = [...spectators.slice(1), ...newcomers].filter(
+    (id) => id !== challenger,
+  )
+  return [stayer, challenger, ...rest, loser].filter(
+    (id): id is string => Boolean(id) && connected.has(id),
+  )
 }

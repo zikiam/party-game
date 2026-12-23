@@ -65,8 +65,11 @@ export default function TicTacToePhone({ game, players, myId, onAction }: Props)
 
       {game.phase === 'playing' && !myMark && (
         <p className="phone-big">
-          👀 Você está assistindo — vez de {currentPlayer?.avatar}{' '}
-          {currentPlayer?.name ?? '…'}
+          {game.queue[2] === myId
+            ? '👀 Você está assistindo — e é o próximo a entrar! 🎉'
+            : `👀 Você está assistindo — vez de ${currentPlayer?.avatar ?? ''} ${
+                currentPlayer?.name ?? '…'
+              }`}
         </p>
       )}
 

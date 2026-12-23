@@ -17,6 +17,7 @@ import {
 import {
   applyMove,
   createMatch,
+  nextQueue,
   type TicTacToeState,
 } from '../game/tictactoe'
 import { createHost, transportName } from '../lib/transport'
@@ -215,9 +216,7 @@ export default function TvPage() {
         .map((cell, index) => (cell ? -1 : index))
         .filter((index) => index >= 0)
       if (empty.length === 0) return
-      const cell = empty.includes(4) && Math.random() < 0.6
-        ? 4
-        : empty[Math.floor(Math.random() * empty.length)]
+      const cell = empty[Math.floor(Math.random() * empty.length)]
       handleAction(botId, { type: 'place-mark', cell })
     }
   }, [handleAction])
@@ -307,16 +306,22 @@ export default function TvPage() {
     const current = gameRef.current
     if (!current) return
     if (current.game === 'velha') {
-      // Revanche: quem não começou a partida anterior começa a próxima.
+      // Rotação: vencedor fica, próximo espectador entra como desafiante
+      // (e começa jogando). Com só 2 jogadores é revanche, alternando
+      // quem começa.
+      const queue = nextQueue(current, playersRef.current)
       const starterId =
-        current.starterId === current.marks.X
-          ? current.marks.O
-          : current.marks.X
+        playersRef.current.length > 2
+          ? (queue[1] ?? null)
+          : current.starterId === current.marks.X
+            ? current.marks.O
+            : current.marks.X
       const match = createMatch({
         round: current.round + 1,
         players: playersRef.current,
         scores: current.scores,
         starterId,
+        queue,
       })
       if (match) updateGame(match)
       return
@@ -488,6 +493,21 @@ export default function TvPage() {
                       large
                     />
                     <p className="game-message">{game.lastMessage}</p>
+                    {game.queue.length > 2 && (
+                      <p className="muted center">
+                        👀 Assistindo:{' '}
+                        {game.queue
+                          .slice(2)
+                          .map((id) => players.find((pl) => pl.id === id))
+                          .filter(Boolean)
+                          .map((pl, i) =>
+                            i === 0
+                              ? `${pl!.avatar} ${pl!.name} (próximo a entrar)`
+                              : `${pl!.avatar} ${pl!.name}`,
+                          )
+                          .join(' · ')}
+                      </p>
+                    )}
                     {game.phase === 'playing' ? (
                       <p className="turn-banner">
                         {(() => {
@@ -502,7 +522,9 @@ export default function TvPage() {
                     ) : (
                       <div className="btn-row">
                         <button className="btn btn-start" onClick={nextRound}>
-                          Revanche →
+                          {players.length > 2
+                            ? 'Próxima partida →'
+                            : 'Revanche →'}
                         </button>
                       </div>
                     )}
