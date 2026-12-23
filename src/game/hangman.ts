@@ -4,6 +4,11 @@ import type { GameAction, Player } from '../lib/types'
  * Jogo da Forca — lógica pura, executada na TV (autoridade do jogo).
  * Os celulares só enviam chutes e recebem o estado público, que nunca
  * contém a palavra secreta enquanto a rodada está em andamento.
+ *
+ * Disputa entre jogadores (estilo Roda a Roda): a palavra é a mesma para
+ * todos, mas cada jogador tem o SEU boneco. Acertar a letra mantém a vez;
+ * errar desenha uma parte no próprio boneco e passa a vez. Com 6 erros o
+ * jogador é enforcado e fica fora até a próxima rodada.
  */
 
 export const MAX_ERRORS = 6
@@ -87,7 +92,8 @@ export interface HangmanState {
   usedLetters: string[]
   wrongLetters: string[]
   wrongWordGuesses: string[]
-  errors: number
+  /** Erros de cada jogador no próprio boneco (6 = enforcado). */
+  errorsByPlayer: Record<string, number>
   currentPlayerId: string | null
   scores: Record<string, number>
   lastMessage: string
@@ -104,7 +110,7 @@ export interface HangmanPublicState {
   maskedWord: (string | null)[]
   usedLetters: string[]
   wrongLetters: string[]
-  errors: number
+  errorsByPlayer: Record<string, number>
   maxErrors: number
   currentPlayerId: string | null
   scores: Record<string, number>
@@ -126,7 +132,7 @@ export function toPublicState(state: HangmanState): HangmanPublicState {
       .map((letter) => (over || state.usedLetters.includes(letter) ? letter : null)),
     usedLetters: state.usedLetters,
     wrongLetters: state.wrongLetters,
-    errors: state.errors,
+    errorsByPlayer: state.errorsByPlayer,
     maxErrors: MAX_ERRORS,
     currentPlayerId: state.currentPlayerId,
     scores: state.scores,
@@ -169,7 +175,7 @@ export function createRound(options: {
     usedLetters: [],
     wrongLetters: [],
     wrongWordGuesses: [],
-    errors: 0,
+    errorsByPlayer: Object.fromEntries(options.players.map((p) => [p.id, 0])),
     currentPlayerId: firstPlayer?.id ?? null,
     scores: { ...options.scores },
     lastMessage: firstPlayer
@@ -190,6 +196,28 @@ export function nextPlayerId(
   return players[(index + 1) % players.length].id
 }
 
+export function isEliminated(
+  errorsByPlayer: Record<string, number>,
+  playerId: string,
+): boolean {
+  return (errorsByPlayer[playerId] ?? 0) >= MAX_ERRORS
+}
+
+/** Próximo jogador ainda vivo depois do atual; null se todos enforcaram. */
+export function nextAlivePlayerId(
+  players: Player[],
+  errorsByPlayer: Record<string, number>,
+  currentPlayerId: string | null,
+): string | null {
+  if (players.length === 0) return null
+  const start = players.findIndex((p) => p.id === currentPlayerId)
+  for (let step = 1; step <= players.length; step++) {
+    const candidate = players[(start + step) % players.length]
+    if (!isEliminated(errorsByPlayer, candidate.id)) return candidate.id
+  }
+  return null
+}
+
 function normalize(text: string): string {
   return text
     .normalize('NFD')
@@ -205,6 +233,10 @@ function isWordComplete(state: HangmanState): boolean {
 /**
  * Aplica um chute. Retorna o novo estado, ou null se o chute deve ser
  * ignorado (não é a vez do jogador, letra repetida, rodada encerrada).
+ *
+ * Acerto mantém a vez (estilo Roda a Roda). Erro desenha no boneco do
+ * próprio jogador e passa a vez ao próximo ainda vivo; com 6 erros o
+ * jogador é enforcado e sai da disputa da rodada.
  */
 export function applyGuess(
   state: HangmanState,
@@ -216,30 +248,39 @@ export function applyGuess(
   if (state.currentPlayerId !== playerId) return null
   const player = players.find((p) => p.id === playerId)
   if (!player) return null
+  if (isEliminated(state.errorsByPlayer, playerId)) return null
 
   const next: HangmanState = {
     ...state,
     usedLetters: [...state.usedLetters],
     wrongLetters: [...state.wrongLetters],
     wrongWordGuesses: [...state.wrongWordGuesses],
+    errorsByPlayer: { ...state.errorsByPlayer },
     scores: { ...state.scores },
   }
   const addPoints = (points: number) => {
     next.scores[playerId] = (next.scores[playerId] ?? 0) + points
   }
-  const passTurn = () => {
-    next.currentPlayerId = nextPlayerId(players, playerId)
-    const nextPlayer = players.find((p) => p.id === next.currentPlayerId)
-    if (nextPlayer && nextPlayer.id !== playerId) {
-      next.lastMessage += ` Vez de ${nextPlayer.name}.`
-    }
-  }
+
+  /** Erro: parte nova no boneco do jogador e vez para o próximo vivo. */
   const registerError = () => {
-    next.errors += 1
-    if (next.errors >= MAX_ERRORS) {
+    next.errorsByPlayer[playerId] = (next.errorsByPlayer[playerId] ?? 0) + 1
+    const hanged = isEliminated(next.errorsByPlayer, playerId)
+    if (hanged) {
+      next.lastMessage += ` ${player.name} foi enforcado! 😵`
+    }
+    const nextId = nextAlivePlayerId(players, next.errorsByPlayer, playerId)
+    if (nextId === null) {
       next.phase = 'round-over'
       next.winnerId = null
-      next.lastMessage += ` O boneco foi enforcado! A palavra era ${next.word}.`
+      next.currentPlayerId = null
+      next.lastMessage += ` Todos foram enforcados! A palavra era ${next.word}.`
+    } else {
+      next.currentPlayerId = nextId
+      if (nextId !== playerId) {
+        const nextPlayer = players.find((p) => p.id === nextId)
+        if (nextPlayer) next.lastMessage += ` Vez de ${nextPlayer.name}.`
+      }
     }
   }
 
@@ -252,20 +293,19 @@ export function applyGuess(
       const occurrences = next.word.split('').filter((l) => l === letter).length
       const points = occurrences * POINTS_PER_LETTER
       addPoints(points)
-      next.lastMessage = `${player.name} acertou a letra ${letter}! +${points} pontos.`
       if (isWordComplete(next)) {
         addPoints(POINTS_COMPLETING_WORD)
         next.phase = 'round-over'
         next.winnerId = playerId
         next.lastMessage = `${player.name} completou a palavra ${next.word}! +${POINTS_COMPLETING_WORD} de bônus. 🏆`
       } else {
-        passTurn()
+        // Acertou: continua jogando.
+        next.lastMessage = `${player.name} acertou a letra ${letter}! +${points} pontos. Joga de novo! 🎯`
       }
     } else {
       next.wrongLetters.push(letter)
       next.lastMessage = `${player.name} chutou ${letter}… não tem. ❌`
       registerError()
-      if (next.phase === 'playing') passTurn()
     }
     return next
   }
@@ -282,7 +322,6 @@ export function applyGuess(
     next.wrongWordGuesses.push(guess)
     next.lastMessage = `${player.name} chutou “${guess}”… não é essa. ❌`
     registerError()
-    if (next.phase === 'playing') passTurn()
   }
   return next
 }

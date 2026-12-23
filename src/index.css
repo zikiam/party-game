@@ -1131,3 +1131,86 @@ input {
 .test-simulate-btn:active {
   transform: scale(0.97);
 }
+
+/* ---------- forca: boneco de cada jogador ---------- */
+.tv-game-main-forca {
+  grid-template-columns: 1fr;
+  justify-items: center;
+}
+
+.tv-game-center-forca {
+  width: 100%;
+}
+
+.hangman-players {
+  list-style: none;
+  margin: 1.4rem 0 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 1rem;
+  width: 100%;
+}
+
+.hangman-player-card {
+  width: 150px;
+  padding: 0.8rem 0.7rem 0.9rem;
+  border-radius: 20px;
+  background: var(--card);
+  border: 2px solid var(--card-border);
+  border-top: 5px solid var(--player-color, var(--accent));
+  text-align: center;
+  transition: transform 0.2s ease, border-color 0.2s ease, opacity 0.2s ease;
+}
+
+.hangman-player-card svg {
+  width: 84px;
+  height: auto;
+}
+
+.hangman-player-turn {
+  border-color: var(--accent);
+  transform: scale(1.07);
+  box-shadow: 0 14px 36px rgba(255, 179, 64, 0.28);
+}
+
+.hangman-player-eliminated {
+  opacity: 0.45;
+  filter: grayscale(0.85);
+}
+
+.hangman-player-winner {
+  border-color: #6bcb77;
+  box-shadow: 0 14px 36px rgba(107, 203, 119, 0.3);
+}
+
+.hangman-player-name {
+  margin: 0.35rem 0 0;
+  font-weight: 700;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.hangman-player-meta {
+  margin: 0.15rem 0 0;
+  color: var(--muted);
+  font-size: 0.92rem;
+}
+
+.phone-figure {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.15rem;
+}
+
+.phone-figure svg {
+  width: 104px;
+  height: auto;
+}
+
+.rivals-line {
+  font-size: 0.9rem;
+}

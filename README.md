@@ -12,12 +12,15 @@ cada jogador é o controle** — sem instalar nada, é só escanear o QR Code.
    e digitar o código manualmente.
 3. Os jogadores aparecem na TV em tempo real. No lobby, o host escolhe o jogo
    no menu (**Jogo da Forca** ou **Jogo da Velha**) e clica em iniciar.
-   Na **Forca**: a TV mostra o boneco, os traços da palavra, as letras
-   erradas, o placar e de quem é a vez. No celular, quem está na vez usa o
-   teclado A-Z ou chuta a palavra inteira; os demais veem de quem é a vez e o
-   placar. São 50 palavras em português com dica de categoria, turnos em
-   rodízio, 6 erros até enforcar e pontos por letra (+10), palavra inteira
-   (+50) e completar a palavra (+30 de bônus). O placar acumula entre rodadas.
+   Na **Forca** é disputa, estilo Roda a Roda: a palavra é a mesma para
+   todos, mas cada jogador tem o seu próprio boneco na TV. Acertar a letra
+   mantém a vez; errar desenha uma parte no próprio boneco e passa a vez.
+   Com 6 erros o jogador é enforcado e fica fora até a próxima rodada; se
+   todos enforcarem, a rodada acaba sem vencedor. No celular, quem está na
+   vez usa o teclado A-Z ou chuta a palavra inteira, e todo mundo vê o seu
+   boneco e os erros dos rivais. São 50 palavras em português com dica de
+   categoria e pontos por letra (+10 por ocorrência), palavra inteira (+50)
+   e completar a palavra (+30 de bônus). O placar acumula entre rodadas.
    No **Jogo da Velha**, os dois primeiros jogadores são X e O (os demais
    assistem), cada um joga tocando numa casa do tabuleiro no celular, a TV
    mostra o tabuleiro grande com a linha vencedora destacada, vitória vale

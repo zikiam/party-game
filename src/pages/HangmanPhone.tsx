@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import HangmanFigure from '../components/HangmanFigure'
 import Scoreboard from '../components/Scoreboard'
 import type { HangmanPublicState } from '../game/hangman'
 import type { GameAction, Player } from '../lib/types'
@@ -17,6 +18,8 @@ export default function HangmanPhone({ game, players, myId, onAction }: Props) {
   const isMyTurn = game.phase === 'playing' && game.currentPlayerId === myId
   const currentPlayer = players.find((p) => p.id === game.currentPlayerId)
   const winner = players.find((p) => p.id === game.winnerId)
+  const myErrors = game.errorsByPlayer[myId] ?? 0
+  const iAmEliminated = myErrors >= game.maxErrors
 
   const submitWordGuess = () => {
     const word = wordGuess.trim()
@@ -39,10 +42,26 @@ export default function HangmanPhone({ game, players, myId, onAction }: Props) {
         ))}
       </div>
 
-      <p className="muted center">
-        Erros: {game.errors}/{game.maxErrors}
-        {game.wrongLetters.length > 0 && <> · Erradas: {game.wrongLetters.join(' ')}</>}
-      </p>
+      <div className="phone-figure">
+        <HangmanFigure errors={myErrors} />
+        <p className="muted center">
+          Seu boneco: {myErrors}/{game.maxErrors} erros
+          {game.wrongLetters.length > 0 && <> · Erradas: {game.wrongLetters.join(' ')}</>}
+        </p>
+        {players.length > 1 && (
+          <p className="muted center rivals-line">
+            {players
+              .filter((p) => p.id !== myId)
+              .map(
+                (p) =>
+                  `${p.avatar} ${p.name}: ${game.errorsByPlayer[p.id] ?? 0}/${game.maxErrors}${
+                    (game.errorsByPlayer[p.id] ?? 0) >= game.maxErrors ? ' 😵' : ''
+                  }`,
+              )
+              .join(' · ')}
+          </p>
+        )}
+      </div>
 
       {game.phase === 'round-over' && (
         <>
@@ -51,7 +70,7 @@ export default function HangmanPhone({ game, players, myId, onAction }: Props) {
               ? winner.id === myId
                 ? 'Você venceu a rodada! 🏆'
                 : `${winner.name} venceu a rodada! 🏆`
-              : 'O boneco foi enforcado! 😵'}
+              : 'Todos foram enforcados! 😵'}
           </p>
           <p className="muted center">
             A palavra era <strong>{game.revealedWord}</strong>. Aguardando a TV iniciar a
@@ -98,15 +117,17 @@ export default function HangmanPhone({ game, players, myId, onAction }: Props) {
               Chutar
             </button>
           </form>
-          <p className="muted center">Errar a palavra conta como um erro no boneco.</p>
+          <p className="muted center">Errar a palavra desenha no seu boneco e passa a vez. Acertar a letra mantém a vez!</p>
         </>
       )}
 
       {game.phase === 'playing' && !isMyTurn && (
         <p className="phone-big">
-          {currentPlayer
-            ? `Vez de ${currentPlayer.avatar} ${currentPlayer.name}`
-            : 'Aguardando jogadores…'}
+          {iAmEliminated
+            ? 'Você foi enforcado! 😵 Assista ao resto da rodada.'
+            : currentPlayer
+              ? `Vez de ${currentPlayer.avatar} ${currentPlayer.name}`
+              : 'Aguardando jogadores…'}
         </p>
       )}
 

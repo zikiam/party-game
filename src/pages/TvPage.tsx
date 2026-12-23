@@ -8,6 +8,9 @@ import {
   applyGuess,
   createRound,
   nextPlayerId,
+  nextAlivePlayerId,
+  isEliminated,
+  MAX_ERRORS,
   toPublicState,
   type HangmanState,
 } from '../game/hangman'
@@ -140,13 +143,23 @@ export default function TvPage() {
       !merged.some((player) => player.id === current.currentPlayerId) &&
       merged.length > 0
     ) {
-      const nextId = nextPlayerId(merged, null)
+      const nextId = nextAlivePlayerId(merged, current.errorsByPlayer, current.currentPlayerId)
       const nextPlayer = merged.find((player) => player.id === nextId)
-      updateGame({
-        ...current,
-        currentPlayerId: nextId,
-        lastMessage: `Um jogador saiu. Vez de ${nextPlayer?.name ?? ''}.`,
-      })
+      updateGame(
+        nextId
+          ? {
+              ...current,
+              currentPlayerId: nextId,
+              lastMessage: `Um jogador saiu. Vez de ${nextPlayer?.name ?? ''}.`,
+            }
+          : {
+              ...current,
+              phase: 'round-over',
+              currentPlayerId: null,
+              winnerId: null,
+              lastMessage: `Ninguém restou na disputa. A palavra era ${current.word}.`,
+            },
+      )
     }
     return merged
   }, [updateGame])
@@ -450,7 +463,7 @@ export default function TvPage() {
         <section className="tv-game">
           {game ? (
             <>
-              <div className={`tv-game-main ${game.game === 'velha' ? 'tv-game-main-velha' : ''}`}>
+              <div className={`tv-game-main ${game.game === 'velha' ? 'tv-game-main-velha' : 'tv-game-main-forca'}`}>
                 {game.game === 'velha' ? (
                   <div className="tv-game-center">
                     <p className="game-category">
@@ -496,16 +509,9 @@ export default function TvPage() {
                   </div>
                 ) : (
                   <>
-                <div className="tv-game-figure">
-                  <HangmanFigure errors={game.errors} />
-                  <p className="errors-label">
-                    Erros: {game.errors}/6
-                  </p>
-                </div>
-
-                <div className="tv-game-center">
+                <div className="tv-game-center tv-game-center-forca">
                   <p className="game-category">
-                    Rodada {game.round} · Dica: <strong>{game.category}</strong>
+                    🪢 Jogo da Forca · Rodada {game.round} · Dica: <strong>{game.category}</strong>
                   </p>
                   <div className="word-slots" aria-label="Palavra secreta">
                     {toPublicState(game).maskedWord.map((letter, i) => (
@@ -540,9 +546,9 @@ export default function TvPage() {
                   {game.phase === 'playing' ? (
                     <p className="turn-banner">
                       {(() => {
-                        const current = players.find((p) => p.id === game.currentPlayerId)
+                        const current = players.find((pl) => pl.id === game.currentPlayerId)
                         return current
-                          ? `${current.avatar} Vez de ${current.name}`
+                          ? `${current.avatar} Vez de ${current.name} — acertou, joga de novo!`
                           : 'Aguardando jogadores…'
                       })()}
                     </p>
@@ -553,16 +559,53 @@ export default function TvPage() {
                       </button>
                     </div>
                   )}
+
+                  <ul className="hangman-players" aria-label="Boneco de cada jogador">
+                    {players.map((player) => {
+                      const errors = game.errorsByPlayer[player.id] ?? 0
+                      const eliminated = isEliminated(game.errorsByPlayer, player.id)
+                      const isTurn =
+                        game.phase === 'playing' && game.currentPlayerId === player.id
+                      const isWinner = game.winnerId === player.id
+                      return (
+                        <li
+                          key={player.id}
+                          className={`hangman-player-card ${isTurn ? 'hangman-player-turn' : ''} ${
+                            eliminated ? 'hangman-player-eliminated' : ''
+                          } ${isWinner ? 'hangman-player-winner' : ''}`}
+                          style={{ '--player-color': player.color } as React.CSSProperties}
+                        >
+                          <HangmanFigure errors={errors} />
+                          <p className="hangman-player-name">
+                            {player.avatar} {player.name}
+                          </p>
+                          <p className="hangman-player-meta">
+                            {eliminated
+                              ? '😵 enforcado'
+                              : isWinner
+                                ? '🏆 venceu'
+                                : isTurn
+                                  ? '🎯 na vez'
+                                  : `Erros: ${errors}/${MAX_ERRORS}`}
+                            {' · '}
+                            {game.scores[player.id] ?? 0} pts
+                          </p>
+                        </li>
+                      )
+                    })}
+                  </ul>
                 </div>
                   </>
                 )}
 
-                <Scoreboard
-                  players={players}
-                  scores={game.scores}
-                  currentPlayerId={game.phase === 'playing' ? game.currentPlayerId : null}
-                  winnerId={game.winnerId}
-                />
+                {game.game === 'velha' && (
+                  <Scoreboard
+                    players={players}
+                    scores={game.scores}
+                    currentPlayerId={game.phase === 'playing' ? game.currentPlayerId : null}
+                    winnerId={game.winnerId}
+                  />
+                )}
               </div>
 
               <div className="btn-row">
