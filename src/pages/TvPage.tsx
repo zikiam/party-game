@@ -547,9 +547,11 @@ export default function TvPage() {
                     <p className="turn-banner">
                       {(() => {
                         const current = players.find((pl) => pl.id === game.currentPlayerId)
-                        return current
-                          ? `${current.avatar} Vez de ${current.name} — acertou, joga de novo!`
-                          : 'Aguardando jogadores…'
+                        if (!current) return 'Aguardando jogadores…'
+                        const streak = game.lastMessage.includes('Joga de novo')
+                        return `${current.avatar} Vez de ${current.name}${
+                          streak ? ' — acertou, joga de novo! 🎯' : ''
+                        }`
                       })()}
                     </p>
                   ) : (
@@ -585,7 +587,7 @@ export default function TvPage() {
                               : isWinner
                                 ? '🏆 venceu'
                                 : isTurn
-                                  ? '🎯 na vez'
+                                  ? `🎯 na vez · Erros: ${errors}/${MAX_ERRORS}`
                                   : `Erros: ${errors}/${MAX_ERRORS}`}
                             {' · '}
                             {game.scores[player.id] ?? 0} pts
