@@ -27,6 +27,7 @@ export type GameAction =
   | { type: 'guess-letter'; letter: string }
   | { type: 'guess-word'; word: string }
   | { type: 'place-mark'; cell: number }
+  | { type: 'flip-card'; card: number }
 
 export interface HostEvents {
   onPlayers: (players: Player[]) => void

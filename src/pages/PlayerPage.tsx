@@ -5,11 +5,16 @@ import {
   type HangmanPublicState,
 } from '../game/hangman'
 import {
+  isMemoryPublicState,
+  type MemoryPublicState,
+} from '../game/memory'
+import {
   isTicTacToePublicState,
   type TicTacToePublicState,
 } from '../game/tictactoe'
 import { joinRoom } from '../lib/transport'
 import HangmanPhone from './HangmanPhone'
+import MemoryPhone from './MemoryPhone'
 import TicTacToePhone from './TicTacToePhone'
 import {
   isValidRoomCode,
@@ -67,7 +72,7 @@ export default function PlayerPage() {
   const [status, setStatus] = useState<ConnStatus>('connecting')
   const [roomState, setRoomState] = useState<RoomState>('lobby')
   const [players, setPlayers] = useState<Player[]>([])
-  const [game, setGame] = useState<HangmanPublicState | TicTacToePublicState | null>(null)
+  const [game, setGame] = useState<HangmanPublicState | TicTacToePublicState | MemoryPublicState | null>(null)
   const [myId, setMyId] = useState('')
   const [formError, setFormError] = useState('')
   const sessionRef = useRef<PlayerSession | null>(null)
@@ -117,7 +122,9 @@ export default function PlayerPage() {
       },
       onGame: (value) => {
         setGame(
-          isHangmanPublicState(value) || isTicTacToePublicState(value)
+          isHangmanPublicState(value) ||
+            isTicTacToePublicState(value) ||
+            isMemoryPublicState(value)
             ? value
             : null,
         )
@@ -175,6 +182,14 @@ export default function PlayerPage() {
 
           {status === 'online' && roomState === 'started' && game?.game === 'velha' && (
             <TicTacToePhone
+              game={game}
+              players={players}
+              myId={myId}
+              onAction={(action) => sessionRef.current?.sendAction(action)}
+            />
+          )}
+          {status === 'online' && roomState === 'started' && game?.game === 'memoria' && (
+            <MemoryPhone
               game={game}
               players={players}
               myId={myId}

@@ -1214,3 +1214,125 @@ input {
 .rivals-line {
   font-size: 0.9rem;
 }
+
+/* ---------- jogo da memória ---------- */
+.memory-tv-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(84px, 118px));
+  gap: 0.8rem;
+  justify-content: center;
+  margin: 0.6rem 0 0.4rem;
+}
+
+.memory-tv-card {
+  position: relative;
+  aspect-ratio: 3 / 4;
+  border-radius: 18px;
+  border: 2px solid var(--card-border);
+  background: linear-gradient(150deg, #3b1d6e, #241047);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.25s ease, background 0.25s ease, border-color 0.25s ease;
+}
+
+.memory-tv-emoji {
+  font-size: 2.6rem;
+  line-height: 1;
+  color: rgba(255, 255, 255, 0.35);
+  font-weight: 800;
+}
+
+.memory-card-up {
+  background: linear-gradient(150deg, #fff7e8, #ffe3ec);
+  transform: rotateY(0) scale(1.03);
+}
+
+.memory-card-up .memory-tv-emoji {
+  color: inherit;
+  animation: pop-in 0.3s cubic-bezier(0.2, 1.6, 0.4, 1);
+}
+
+.memory-card-matched {
+  border-color: var(--player-color, #6bcb77);
+  box-shadow: 0 0 0 2px var(--player-color, #6bcb77) inset;
+  opacity: 0.92;
+}
+
+.memory-card-number {
+  position: absolute;
+  top: 0.4rem;
+  left: 0.55rem;
+  font-weight: 800;
+  font-size: 0.95rem;
+  color: var(--accent);
+  background: rgba(20, 10, 40, 0.55);
+  border-radius: 999px;
+  min-width: 1.55rem;
+  height: 1.55rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0 0.3rem;
+}
+
+.memory-card-owner {
+  position: absolute;
+  bottom: 0.35rem;
+  right: 0.5rem;
+  font-size: 1.15rem;
+}
+
+.memory-phone-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 0.55rem;
+  width: min(420px, 100%);
+  margin: 0.4rem auto;
+}
+
+.memory-phone-card {
+  position: relative;
+  aspect-ratio: 3 / 4;
+  border-radius: 16px;
+  border: 2px solid var(--card-border);
+  background: linear-gradient(150deg, #3b1d6e, #241047);
+  color: var(--text);
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.12s ease, background 0.2s ease;
+}
+
+.memory-phone-card:not(:disabled):active {
+  transform: scale(0.94);
+}
+
+.memory-phone-card:disabled {
+  cursor: default;
+  opacity: 0.85;
+}
+
+.memory-phone-card .memory-card-emoji {
+  font-size: 1.9rem;
+  font-weight: 800;
+  color: rgba(255, 255, 255, 0.4);
+}
+
+.memory-phone-card.memory-card-up {
+  background: linear-gradient(150deg, #fff7e8, #ffe3ec);
+}
+
+.memory-phone-card.memory-card-up .memory-card-emoji {
+  color: inherit;
+}
+
+.memory-card-mine {
+  border-color: #6bcb77;
+  box-shadow: 0 0 0 2px #6bcb77 inset;
+}
+
+.memory-card-taken {
+  opacity: 0.55;
+}

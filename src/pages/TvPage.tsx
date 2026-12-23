@@ -15,6 +15,14 @@ import {
   type HangmanState,
 } from '../game/hangman'
 import {
+  applyFlip,
+  createMemoryMatch,
+  resolveMismatch,
+  toMemoryPublicState,
+  MISMATCH_REVEAL_MS,
+  type MemoryState,
+} from '../game/memory'
+import {
   applyMove,
   createMatch,
   nextQueue,
@@ -58,8 +66,8 @@ const STATUS_LABEL: Record<ConnStatus, string> = {
   error: 'Erro de conexão',
 }
 
-type SelectedGame = 'forca' | 'velha'
-type AnyGameState = HangmanState | TicTacToeState
+type SelectedGame = 'forca' | 'velha' | 'memoria'
+type AnyGameState = HangmanState | TicTacToeState | MemoryState
 
 const GAME_MENU: {
   id: SelectedGame
@@ -81,6 +89,13 @@ const GAME_MENU: {
     name: 'Jogo da Velha',
     description: 'Duelo clássico para 2 jogadores',
     minPlayers: 2,
+  },
+  {
+    id: 'memoria',
+    emoji: '🃏',
+    name: 'Jogo da Memória',
+    description: 'Encontre os 8 pares de emojis',
+    minPlayers: 1,
   },
 ]
 
@@ -106,7 +121,13 @@ export default function TvPage() {
     gameRef.current = next
     setGame(next)
     sessionRef.current?.broadcastGame(
-      next ? (next.game === 'forca' ? toPublicState(next) : next) : null,
+      next
+        ? next.game === 'forca'
+          ? toPublicState(next)
+          : next.game === 'memoria'
+            ? toMemoryPublicState(next)
+            : next
+        : null,
     )
   }, [])
 
@@ -116,12 +137,16 @@ export default function TvPage() {
       if (!current) return
       const next =
         current.game === 'forca'
-          ? action.type === 'place-mark'
-            ? null
-            : applyGuess(current, playerId, action, playersRef.current)
-          : action.type === 'place-mark'
-            ? applyMove(current, playerId, action.cell, playersRef.current)
+          ? action.type === 'guess-letter' || action.type === 'guess-word'
+            ? applyGuess(current, playerId, action, playersRef.current)
             : null
+          : current.game === 'velha'
+            ? action.type === 'place-mark'
+              ? applyMove(current, playerId, action.cell, playersRef.current)
+              : null
+            : action.type === 'flip-card'
+              ? applyFlip(current, playerId, action.card, playersRef.current)
+              : null
       if (next) updateGame(next)
     },
     [updateGame],
@@ -161,6 +186,23 @@ export default function TvPage() {
               lastMessage: `Ninguém restou na disputa. A palavra era ${current.word}.`,
             },
       )
+    }
+    if (
+      current &&
+      current.game === 'memoria' &&
+      current.phase === 'playing' &&
+      current.currentPlayerId &&
+      !merged.some((player) => player.id === current.currentPlayerId) &&
+      merged.length > 0
+    ) {
+      const nextId = nextPlayerId(merged, null)
+      const nextPlayer = merged.find((player) => player.id === nextId)
+      updateGame({
+        ...current,
+        flipped: [],
+        currentPlayerId: nextId,
+        lastMessage: `Um jogador saiu. Vez de ${nextPlayer?.name ?? ''}.`,
+      })
     }
     return merged
   }, [updateGame])
@@ -211,6 +253,24 @@ export default function TvPage() {
       const candidates = untried.slice(0, 4)
       const letter = candidates[Math.floor(Math.random() * candidates.length)]
       handleAction(botId, { type: 'guess-letter', letter })
+    } else if (current.game === 'memoria') {
+      const flipRandomCard = () => {
+        const state = gameRef.current
+        if (!state || state.game !== 'memoria' || state.phase !== 'playing') return
+        if (state.currentPlayerId !== botId || state.flipped.length >= 2) return
+        const options = state.cards
+          .map((card, index) => ({ card, index }))
+          .filter(({ card, index }) => !card.matchedBy && !state.flipped.includes(index))
+          .map(({ index }) => index)
+        if (options.length === 0) return
+        const card = options[Math.floor(Math.random() * options.length)]
+        handleAction(botId, { type: 'flip-card', card })
+      }
+      const wasFirstCard = current.flipped.length === 0
+      flipRandomCard()
+      // Um clique = a jogada inteira: a segunda carta vem logo depois,
+      // para dar tempo de ver a primeira na TV.
+      if (wasFirstCard) window.setTimeout(flipRandomCard, 700)
     } else {
       const empty = current.board
         .map((cell, index) => (cell ? -1 : index))
@@ -272,12 +332,39 @@ export default function TvPage() {
     }
   }, [code, handleAction, syncPlayers])
 
+  // Memória: cartas que não formaram par viram de volta após 1,5s.
+  useEffect(() => {
+    if (!game || game.game !== 'memoria') return
+    if (game.phase !== 'playing' || game.flipped.length !== 2) return
+    const [a, b] = game.flipped
+    if (game.cards[a].emoji === game.cards[b].emoji) return
+    const timer = window.setTimeout(() => {
+      const current = gameRef.current
+      if (!current || current.game !== 'memoria') return
+      const next = resolveMismatch(current, playersRef.current)
+      if (next) updateGame(next)
+    }, MISMATCH_REVEAL_MS)
+    return () => window.clearTimeout(timer)
+  }, [game, updateGame])
+
   const changeRoomState = (state: RoomState) => {
     setRoomState(state)
     sessionRef.current?.setRoomState(state)
   }
 
   const startGame = () => {
+    if (selectedGame === 'memoria') {
+      changeRoomState('started')
+      updateGame(
+        createMemoryMatch({
+          round: 1,
+          players: playersRef.current,
+          scores: {},
+          starterId: playersRef.current[0]?.id ?? null,
+        }),
+      )
+      return
+    }
     if (selectedGame === 'velha') {
       const match = createMatch({
         round: 1,
@@ -324,6 +411,17 @@ export default function TvPage() {
         queue,
       })
       if (match) updateGame(match)
+      return
+    }
+    if (current.game === 'memoria') {
+      updateGame(
+        createMemoryMatch({
+          round: current.round + 1,
+          players: playersRef.current,
+          scores: current.scores,
+          starterId: nextPlayerId(playersRef.current, current.currentPlayerId),
+        }),
+      )
       return
     }
     updateGame(
@@ -529,6 +627,62 @@ export default function TvPage() {
                       </div>
                     )}
                   </div>
+                ) : game.game === 'memoria' ? (
+                  <div className="tv-game-center">
+                    <p className="game-category">
+                      🃏 Jogo da Memória · Partida {game.round} ·{' '}
+                      {game.cards.filter((c) => c.matchedBy).length / 2}/8 pares
+                    </p>
+                    <div className="memory-tv-grid" aria-label="Cartas de 1 a 16">
+                      {game.cards.map((card, index) => {
+                        const faceUp =
+                          card.matchedBy !== null || game.flipped.includes(index)
+                        const owner = players.find((pl) => pl.id === card.matchedBy)
+                        return (
+                          <div
+                            key={index}
+                            className={`memory-tv-card ${faceUp ? 'memory-card-up' : ''} ${
+                              card.matchedBy ? 'memory-card-matched' : ''
+                            }`}
+                            style={
+                              owner
+                                ? ({ '--player-color': owner.color } as React.CSSProperties)
+                                : undefined
+                            }
+                          >
+                            <span className="memory-card-number">{index + 1}</span>
+                            <span className="memory-tv-emoji">
+                              {faceUp ? card.emoji : '?'}
+                            </span>
+                            {owner && (
+                              <span className="memory-card-owner">{owner.avatar}</span>
+                            )}
+                          </div>
+                        )
+                      })}
+                    </div>
+                    <p className="game-message">{game.lastMessage}</p>
+                    {game.phase === 'playing' ? (
+                      <p className="turn-banner">
+                        {(() => {
+                          const current = players.find(
+                            (pl) => pl.id === game.currentPlayerId,
+                          )
+                          return current
+                            ? `${current.avatar} Vez de ${current.name} — pares: ${
+                                game.pairsThisRound[current.id] ?? 0
+                              }`
+                            : 'Aguardando jogadores…'
+                        })()}
+                      </p>
+                    ) : (
+                      <div className="btn-row">
+                        <button className="btn btn-start" onClick={nextRound}>
+                          Nova partida →
+                        </button>
+                      </div>
+                    )}
+                  </div>
                 ) : (
                   <>
                 <div className="tv-game-center tv-game-center-forca">
@@ -622,7 +776,7 @@ export default function TvPage() {
                   </>
                 )}
 
-                {game.game === 'velha' && (
+                {game.game !== 'forca' && (
                   <Scoreboard
                     players={players}
                     scores={game.scores}
