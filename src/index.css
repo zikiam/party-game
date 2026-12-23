@@ -1027,3 +1027,107 @@ input {
   font-size: 1.45rem;
   font-weight: 600;
 }
+
+/* ---------- modo teste (só na TV) ---------- */
+.test-panel-wrap {
+  position: fixed;
+  right: 1rem;
+  bottom: 1rem;
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.55rem;
+}
+
+.test-toggle {
+  border: 1px solid var(--card-border);
+  border-radius: 999px;
+  padding: 0.45rem 0.95rem;
+  background: rgba(27, 16, 53, 0.72);
+  backdrop-filter: blur(6px);
+  color: var(--muted);
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+  opacity: 0.75;
+  transition: opacity 0.15s ease, color 0.15s ease;
+}
+
+.test-toggle:hover {
+  opacity: 1;
+  color: var(--text);
+}
+
+.test-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 0.55rem;
+  width: min(280px, 85vw);
+  padding: 1rem;
+  border-radius: 20px;
+  border: 1px dashed rgba(255, 179, 64, 0.55);
+  background: rgba(27, 16, 53, 0.92);
+  backdrop-filter: blur(8px);
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.45);
+  animation: pop-in 0.25s cubic-bezier(0.2, 1.6, 0.4, 1);
+  transform-origin: bottom right;
+}
+
+.test-panel-title {
+  margin: 0;
+  font-weight: 700;
+  color: var(--accent);
+}
+
+.test-btn {
+  border: 1px solid var(--card-border);
+  border-radius: 14px;
+  padding: 0.7rem 0.9rem;
+  background: rgba(255, 255, 255, 0.07);
+  color: var(--text);
+  font-weight: 600;
+  cursor: pointer;
+  text-align: left;
+  transition: background 0.12s ease, transform 0.1s ease;
+}
+
+.test-btn:hover {
+  background: rgba(255, 255, 255, 0.14);
+}
+
+.test-btn:active {
+  transform: scale(0.98);
+}
+
+.test-btn-link {
+  text-decoration: none;
+}
+
+.test-btn-danger {
+  color: #ffb3c9;
+  border-color: rgba(255, 93, 143, 0.45);
+}
+
+.test-panel-bots {
+  margin: 0;
+  color: var(--muted);
+  font-size: 0.92rem;
+}
+
+.test-simulate-btn {
+  border: 0;
+  border-radius: 999px;
+  padding: 0.75rem 1.3rem;
+  background: linear-gradient(90deg, var(--accent), var(--accent-2));
+  color: #2a0e2e;
+  font-weight: 700;
+  font-size: 1rem;
+  cursor: pointer;
+  box-shadow: 0 12px 30px rgba(255, 93, 143, 0.4);
+  animation: bob 1.6s ease-in-out infinite;
+}
+
+.test-simulate-btn:active {
+  transform: scale(0.97);
+}

@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { QRCodeSVG } from 'qrcode.react'
 import HangmanFigure from '../components/HangmanFigure'
 import Scoreboard from '../components/Scoreboard'
+import TestPanel from '../components/TestPanel'
 import TicTacToeBoard from '../components/TicTacToeBoard'
 import {
   applyGuess,
@@ -28,6 +29,14 @@ import {
 } from '../lib/types'
 
 const CODE_KEY = 'party:host-code'
+
+const BOT_AVATARS = ['🤖', '👾', '🦊', '🐼', '🦁', '🐸', '🦄', '🐙', '🍕', '🚀']
+const BOT_COLORS = [
+  '#ff5d8f', '#ffb340', '#ffd93d', '#6bcb77',
+  '#4cc9f0', '#4361ee', '#9b5de5', '#f15bb5',
+]
+/** Letras por frequência no português, para o bot não chutar só consoante rara. */
+const BOT_LETTER_ORDER = 'AEOSRINDMUTCLPVGHQBFZJXKWY'.split('')
 
 function initialCode(): string {
   const saved = sessionStorage.getItem(CODE_KEY)
@@ -79,10 +88,14 @@ export default function TvPage() {
   const [copied, setCopied] = useState(false)
   const [game, setGame] = useState<AnyGameState | null>(null)
   const [selectedGame, setSelectedGame] = useState<SelectedGame>('forca')
+  const [bots, setBots] = useState<Player[]>([])
   const sessionRef = useRef<HostSession | null>(null)
   const retriesRef = useRef(0)
   // Espelhos em ref para os callbacks do transporte nunca lerem estado velho.
   const playersRef = useRef<Player[]>([])
+  const realPlayersRef = useRef<Player[]>([])
+  const botsRef = useRef<Player[]>([])
+  const botCounterRef = useRef(0)
   const gameRef = useRef<AnyGameState | null>(null)
 
   const updateGame = useCallback((next: AnyGameState | null) => {
@@ -110,10 +123,99 @@ export default function TvPage() {
     [updateGame],
   )
 
+  /** Junta jogadores reais + bots de teste numa lista só (ordem de entrada). */
+  const syncPlayers = useCallback(() => {
+    const merged = [...realPlayersRef.current, ...botsRef.current].sort(
+      (a, b) => a.joinedAt - b.joinedAt,
+    )
+    playersRef.current = merged
+    setPlayers(merged)
+    // Se quem estava na vez da Forca saiu, passa a vez para o próximo.
+    const current = gameRef.current
+    if (
+      current &&
+      current.game === 'forca' &&
+      current.phase === 'playing' &&
+      current.currentPlayerId &&
+      !merged.some((player) => player.id === current.currentPlayerId) &&
+      merged.length > 0
+    ) {
+      const nextId = nextPlayerId(merged, null)
+      const nextPlayer = merged.find((player) => player.id === nextId)
+      updateGame({
+        ...current,
+        currentPlayerId: nextId,
+        lastMessage: `Um jogador saiu. Vez de ${nextPlayer?.name ?? ''}.`,
+      })
+    }
+    return merged
+  }, [updateGame])
+
+  const addBot = useCallback(() => {
+    botCounterRef.current += 1
+    const bot: Player = {
+      id: `bot-${botCounterRef.current}-${Math.random().toString(36).slice(2, 8)}`,
+      name: `Bot ${botCounterRef.current}`,
+      avatar: BOT_AVATARS[Math.floor(Math.random() * BOT_AVATARS.length)],
+      color: BOT_COLORS[Math.floor(Math.random() * BOT_COLORS.length)],
+      joinedAt: Date.now(),
+    }
+    botsRef.current = [...botsRef.current, bot]
+    setBots(botsRef.current)
+    syncPlayers()
+  }, [syncPlayers])
+
+  const removeBots = useCallback(() => {
+    const botIds = new Set(botsRef.current.map((bot) => bot.id))
+    botsRef.current = []
+    setBots([])
+    syncPlayers()
+    // Se um bot era X ou O na Velha, a partida não tem como continuar.
+    const current = gameRef.current
+    if (
+      current &&
+      current.game === 'velha' &&
+      (botIds.has(current.marks.X) || botIds.has(current.marks.O))
+    ) {
+      updateGame(null)
+      setRoomState('lobby')
+      sessionRef.current?.setRoomState('lobby')
+    }
+  }, [syncPlayers, updateGame])
+
+  const simulateBotMove = useCallback(() => {
+    const current = gameRef.current
+    if (!current || current.phase !== 'playing') return
+    const botId = current.currentPlayerId
+    if (!botId || !botsRef.current.some((bot) => bot.id === botId)) return
+
+    if (current.game === 'forca') {
+      const untried = BOT_LETTER_ORDER.filter(
+        (letter) => !current.usedLetters.includes(letter),
+      )
+      if (untried.length === 0) return
+      const candidates = untried.slice(0, 4)
+      const letter = candidates[Math.floor(Math.random() * candidates.length)]
+      handleAction(botId, { type: 'guess-letter', letter })
+    } else {
+      const empty = current.board
+        .map((cell, index) => (cell ? -1 : index))
+        .filter((index) => index >= 0)
+      if (empty.length === 0) return
+      const cell = empty.includes(4) && Math.random() < 0.6
+        ? 4
+        : empty[Math.floor(Math.random() * empty.length)]
+      handleAction(botId, { type: 'place-mark', cell })
+    }
+  }, [handleAction])
+
   useEffect(() => {
     let cancelled = false
     setPlayers([])
     playersRef.current = []
+    realPlayersRef.current = []
+    botsRef.current = []
+    setBots([])
     setRoomState('lobby')
     setStatus('connecting')
     gameRef.current = null
@@ -122,26 +224,8 @@ export default function TvPage() {
     createHost(code, {
       onPlayers: (list) => {
         if (cancelled) return
-        playersRef.current = list
-        setPlayers(list)
-        // Se quem estava na vez saiu no meio da rodada, passa a vez.
-        const current = gameRef.current
-        if (
-          current &&
-          current.game === 'forca' &&
-          current.phase === 'playing' &&
-          current.currentPlayerId &&
-          !list.some((p) => p.id === current.currentPlayerId) &&
-          list.length > 0
-        ) {
-          const nextId = nextPlayerId(list, null)
-          const nextPlayer = list.find((p) => p.id === nextId)
-          updateGame({
-            ...current,
-            currentPlayerId: nextId,
-            lastMessage: `Um jogador saiu. Vez de ${nextPlayer?.name ?? ''}.`,
-          })
-        }
+        realPlayersRef.current = list
+        syncPlayers()
       },
       onStatus: (s) => {
         if (!cancelled) setStatus(s)
@@ -174,7 +258,7 @@ export default function TvPage() {
       sessionRef.current?.close()
       sessionRef.current = null
     }
-  }, [code, handleAction])
+  }, [code, handleAction, syncPlayers])
 
   const changeRoomState = (state: RoomState) => {
     setRoomState(state)
@@ -507,6 +591,21 @@ export default function TvPage() {
           </>
         )}
       </footer>
+
+      <TestPanel
+        joinLink={joinUrl(code)}
+        bots={bots}
+        botTurnName={
+          game &&
+          game.phase === 'playing' &&
+          bots.some((bot) => bot.id === game.currentPlayerId)
+            ? (bots.find((bot) => bot.id === game.currentPlayerId)?.name ?? null)
+            : null
+        }
+        onAddBot={addBot}
+        onSimulateBotMove={simulateBotMove}
+        onRemoveBots={removeBots}
+      />
     </main>
   )
 }
