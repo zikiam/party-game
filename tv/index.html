@@ -17,6 +17,17 @@
   </head>
   <body style="background:#1b1035;margin:0">
     <div id="root"><p style="color:#fff7ed;font-family:sans-serif;text-align:center;padding-top:40vh;font-size:24px">🎉 Carregando o Party Game…</p></div>
+    <script>
+      window.onerror = function (message) {
+        var el = document.getElementById('root');
+        if (el && el.textContent.indexOf('Carregando') !== -1) {
+          el.innerHTML =
+            '<p style="color:#ffb340;font-family:sans-serif;text-align:center;padding:35vh 24px 0;font-size:20px">Ops, o navegador da TV tropeçou: ' +
+            message +
+            '</p>';
+        }
+      };
+    </script>
     <script nomodule>!function(){var e=document,t=e.createElement("script");if(!("noModule"in t)&&"onbeforeload"in t){var n=!1;e.addEventListener("beforeload",(function(e){if(e.target===t)n=!0;else if(!e.target.hasAttribute("nomodule")||!n)return;e.preventDefault()}),!0),t.type="module",t.src=".",e.head.appendChild(t),t.remove()}}();</script>
     <script nomodule crossorigin id="vite-legacy-polyfill" src="/party-game/assets/polyfills-legacy-BRdCmJDc.js"></script>
     <script nomodule crossorigin id="vite-legacy-entry" data-src="/party-game/assets/index-legacy-C0G-JEWC.js">!function(){var e=document.getElementById('vite-legacy-entry');if(!e||"SCRIPT"!=e.tagName)for(var t=document.getElementsByTagName("script"),n=t.length;n--;){if(t[n].id=='vite-legacy-entry'){e=t[n];break}}System.import(e.getAttribute('data-src'))}()</script>
