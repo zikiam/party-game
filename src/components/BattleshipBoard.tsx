@@ -6,6 +6,8 @@ interface Props {
   shots: Record<number, ShotResult>
   /** Casas com navio visíveis (meu mapa ou revelação final). */
   shipCells?: number[]
+  /** Casas de navios já afundados: desenham o navio em vez do fogo. */
+  sunkCells?: number[]
   /** Último tiro dado neste tabuleiro, para destacar. */
   lastShotCell?: number | null
   disabled?: boolean
@@ -16,12 +18,14 @@ interface Props {
 export default function BattleshipBoard({
   shots,
   shipCells = [],
+  sunkCells = [],
   lastShotCell = null,
   disabled = true,
   onCellClick,
   compact = false,
 }: Props) {
   const ships = new Set(shipCells)
+  const sunk = new Set(sunkCells)
   return (
     <div
       className={`battleship-board ${compact ? 'battleship-board-compact' : ''}`}
@@ -43,11 +47,19 @@ export default function BattleshipBoard({
             const cell = row * BOARD_SIZE + col
             const shot = shots[cell]
             const hasShip = ships.has(cell)
-            const content =
-              shot === 'hit' ? '🔥' : shot === 'miss' ? '💧' : hasShip ? '🚢' : '·'
+            const isSunk = sunk.has(cell)
+            const content = isSunk
+              ? '🚢'
+              : shot === 'hit'
+                ? '🔥'
+                : shot === 'miss'
+                  ? '💧'
+                  : hasShip
+                    ? '🚢'
+                    : '·'
             const className = [
               'bs-cell',
-              shot === 'hit' ? 'bs-hit' : '',
+              isSunk ? 'bs-sunk' : shot === 'hit' ? 'bs-hit' : '',
               shot === 'miss' ? 'bs-miss' : '',
               !shot && hasShip ? 'bs-ship' : '',
               cell === lastShotCell ? 'bs-last' : '',

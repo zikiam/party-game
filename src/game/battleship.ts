@@ -64,6 +64,8 @@ export interface BattleshipPublicState {
   remainingParts: Record<string, number>
   /** Tamanhos dos navios já afundados de cada jogador. */
   sunkShips: Record<string, number[]>
+  /** Casas dos navios já afundados (para desenhar o navio nos quadrados). */
+  sunkCells: Record<string, number[]>
   currentPlayerId: string
   scores: Record<string, number>
   winnerId: string | null
@@ -101,6 +103,7 @@ export function toBattleshipPublicState(
   const shots: Record<string, Record<number, ShotResult>> = {}
   const remaining: Record<string, number> = {}
   const sunk: Record<string, number[]> = {}
+  const sunkCells: Record<string, number[]> = {}
   for (const id of state.duelists) {
     const board = state.boards[id]
     shots[id] = board.incomingShots
@@ -108,6 +111,9 @@ export function toBattleshipPublicState(
     sunk[id] = board.ships
       .filter((ship) => ship.hits.length === ship.size)
       .map((ship) => ship.size)
+    sunkCells[id] = board.ships
+      .filter((ship) => ship.hits.length === ship.size)
+      .flatMap((ship) => ship.cells)
   }
   return {
     game: 'batalha',
@@ -117,6 +123,7 @@ export function toBattleshipPublicState(
     shots,
     remainingParts: remaining,
     sunkShips: sunk,
+    sunkCells,
     currentPlayerId: state.currentPlayerId,
     scores: state.scores,
     winnerId: state.winnerId,

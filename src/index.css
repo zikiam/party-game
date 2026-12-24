@@ -1504,3 +1504,35 @@ button.bs-cell:disabled {
   opacity: 0.45;
   cursor: not-allowed;
 }
+
+/* navio afundado: arte de navio no lugar do fogo */
+.bs-sunk {
+  background: linear-gradient(150deg, #4a4a55, #2c2c33);
+  border-color: rgba(255, 255, 255, 0.55);
+  filter: grayscale(0.6);
+  animation: pop-in 0.35s cubic-bezier(0.2, 1.6, 0.4, 1);
+}
+
+/* exemplos da bandeja acompanham a orientação */
+.ship-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+}
+
+.ship-chip-blocks {
+  display: inline-flex;
+  gap: 2px;
+}
+
+.ship-chip-blocks-v {
+  flex-direction: column;
+}
+
+.ship-chip-block {
+  width: 0.62rem;
+  height: 0.62rem;
+  border-radius: 2px;
+  background: currentColor;
+  opacity: 0.85;
+}

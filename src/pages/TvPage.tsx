@@ -774,6 +774,9 @@ export default function TvPage() {
                                   ? board.ships.flatMap((ship) => ship.cells)
                                   : []
                               }
+                              sunkCells={board.ships
+                                .filter((ship) => ship.hits.length === ship.size)
+                                .flatMap((ship) => ship.cells)}
                               lastShotCell={
                                 game.lastShot && game.lastShot.playerId !== id
                                   ? game.lastShot.cell

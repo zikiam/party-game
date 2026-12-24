@@ -103,8 +103,20 @@ export default function BattleshipPhone({ game, players, myId, onAction }: Props
                 disabled={iAmReady}
                 onClick={() => setSelectedSize(size)}
               >
-                {'🚢'.repeat(1)} {'■'.repeat(size)} {size}
-                {placed ? ' ✓' : ''}
+                <span
+                  className={`ship-chip-blocks ${
+                    horizontal ? 'ship-chip-blocks-h' : 'ship-chip-blocks-v'
+                  }`}
+                  aria-hidden="true"
+                >
+                  {Array.from({ length: size }, (_, i) => (
+                    <span key={i} className="ship-chip-block" />
+                  ))}
+                </span>
+                <span>
+                  {size}
+                  {placed ? ' ✓' : ''}
+                </span>
               </button>
             )
           })}
@@ -223,6 +235,7 @@ export default function BattleshipPhone({ game, players, myId, onAction }: Props
           </p>
           <BattleshipBoard
             shots={game.shots[opponentId]}
+            sunkCells={game.sunkCells[opponentId]}
             shipCells={over ? (game.revealedShips?.[opponentId] ?? []) : []}
             lastShotCell={
               game.lastShot?.playerId === myId ? game.lastShot.cell : null
@@ -236,6 +249,7 @@ export default function BattleshipPhone({ game, players, myId, onAction }: Props
           <p className="muted center">Seus navios 🚢 e os tiros do adversário</p>
           <BattleshipBoard
             shots={game.shots[myId]}
+            sunkCells={game.sunkCells[myId]}
             shipCells={game.myShips}
             lastShotCell={
               game.lastShot && game.lastShot.playerId !== myId
