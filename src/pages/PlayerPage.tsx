@@ -1,6 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router-dom'
 import {
+  isBattleshipPublicState,
+  type BattleshipPublicState,
+} from '../game/battleship'
+import {
   isHangmanPublicState,
   type HangmanPublicState,
 } from '../game/hangman'
@@ -13,6 +17,7 @@ import {
   type TicTacToePublicState,
 } from '../game/tictactoe'
 import { joinRoom } from '../lib/transport'
+import BattleshipPhone from './BattleshipPhone'
 import HangmanPhone from './HangmanPhone'
 import MemoryPhone from './MemoryPhone'
 import TicTacToePhone from './TicTacToePhone'
@@ -72,7 +77,7 @@ export default function PlayerPage() {
   const [status, setStatus] = useState<ConnStatus>('connecting')
   const [roomState, setRoomState] = useState<RoomState>('lobby')
   const [players, setPlayers] = useState<Player[]>([])
-  const [game, setGame] = useState<HangmanPublicState | TicTacToePublicState | MemoryPublicState | null>(null)
+  const [game, setGame] = useState<HangmanPublicState | TicTacToePublicState | MemoryPublicState | BattleshipPublicState | null>(null)
   const [myId, setMyId] = useState('')
   const [formError, setFormError] = useState('')
   const sessionRef = useRef<PlayerSession | null>(null)
@@ -124,7 +129,8 @@ export default function PlayerPage() {
         setGame(
           isHangmanPublicState(value) ||
             isTicTacToePublicState(value) ||
-            isMemoryPublicState(value)
+            isMemoryPublicState(value) ||
+            isBattleshipPublicState(value)
             ? value
             : null,
         )
@@ -190,6 +196,14 @@ export default function PlayerPage() {
           )}
           {status === 'online' && roomState === 'started' && game?.game === 'memoria' && (
             <MemoryPhone
+              game={game}
+              players={players}
+              myId={myId}
+              onAction={(action) => sessionRef.current?.sendAction(action)}
+            />
+          )}
+          {status === 'online' && roomState === 'started' && game?.game === 'batalha' && (
+            <BattleshipPhone
               game={game}
               players={players}
               myId={myId}

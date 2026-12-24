@@ -28,6 +28,7 @@ export type GameAction =
   | { type: 'guess-word'; word: string }
   | { type: 'place-mark'; cell: number }
   | { type: 'flip-card'; card: number }
+  | { type: 'fire-shot'; cell: number }
 
 export interface HostEvents {
   onPlayers: (players: Player[]) => void
@@ -48,6 +49,8 @@ export interface HostSession {
   setRoomState: (state: RoomState) => void
   /** Transmite o estado público do jogo para todos os celulares. */
   broadcastGame: (game: unknown) => void
+  /** Envia um estado do jogo só para um jogador (ex.: os navios dele). */
+  sendGameTo: (playerId: string, game: unknown) => void
   close: () => void
 }
 

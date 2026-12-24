@@ -11,7 +11,7 @@ cada jogador é o controle** — sem instalar nada, é só escanear o QR Code.
    escolhe nome, avatar e cor, e entra. Quem não escanear pode abrir `/jogar`
    e digitar o código manualmente.
 3. Os jogadores aparecem na TV em tempo real. No lobby, o host escolhe o jogo
-   no menu (**Jogo da Forca**, **Jogo da Velha** ou **Jogo da Memória**) e clica em iniciar.
+   no menu (**Jogo da Forca**, **Jogo da Velha**, **Batalha Naval** ou **Jogo da Memória**) e clica em iniciar.
    Na **Forca** é disputa, estilo Roda a Roda: a palavra é a mesma para
    todos, mas cada jogador tem o seu próprio boneco na TV. Acertar a letra
    mantém a vez; errar desenha uma parte no próprio boneco e passa a vez.
@@ -36,6 +36,16 @@ cada jogador é o controle** — sem instalar nada, é só escanear o QR Code.
    vale 1 ponto e o jogador joga de novo; errando, as cartas viram de volta
    após 1,5 segundo e a vez passa. Os emojis das cartas viradas para baixo
    nunca são enviados aos celulares.
+   Na **Batalha Naval** (2 jogadores; os demais assistem), cada um tem um
+   tabuleiro 8x8 (A–H × 1–8) com 5 navios (tamanhos 4, 3, 2, 2 e 1 = 12
+   partes) posicionados automaticamente ao acaso, sem sobreposição. A TV
+   mostra os dois tabuleiros lado a lado só com os tiros (💧 água, 🔥
+   acerto), as partes restantes de cada um e de quem é a vez — os navios
+   ficam escondidos até o fim, quando são revelados. No celular há abas
+   "Atacar" (tabuleiro do adversário clicável, casas atacadas desabilitadas)
+   e "Ver Meu Mapa" (seus navios e os tiros recebidos); cada jogador só
+   recebe os próprios navios. Acertar mantém a vez e afundar um navio
+   inteiro gera aviso na TV; vence quem acertar as 12 partes (+100).
 
 ## Rodando localmente
 
@@ -91,4 +101,5 @@ src/
   game/hangman.ts        lógica da Forca (50 palavras)
   game/tictactoe.ts      lógica do Jogo da Velha
   game/memory.ts         lógica do Jogo da Memória
+  game/battleship.ts     lógica da Batalha Naval
 ```

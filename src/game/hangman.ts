@@ -241,7 +241,7 @@ function isWordComplete(state: HangmanState): boolean {
 export function applyGuess(
   state: HangmanState,
   playerId: string,
-  action: Exclude<GameAction, { type: 'place-mark' } | { type: 'flip-card' }>,
+  action: Exclude<GameAction, { type: 'place-mark' } | { type: 'flip-card' } | { type: 'fire-shot' }>,
   players: Player[],
 ): HangmanState | null {
   if (state.phase !== 'playing') return null

@@ -94,6 +94,10 @@ export function createPeerHost(code: string, events: HostEvents): Promise<HostSe
           const msg: HostMessage = { type: 'game', game }
           for (const conn of conns.values()) if (conn.open) conn.send(msg)
         },
+        sendGameTo(playerId, game) {
+          const conn = conns.get(playerId)
+          if (conn?.open) conn.send({ type: 'game', game } satisfies HostMessage)
+        },
         close() {
           closed = true
           window.clearInterval(sweeper)

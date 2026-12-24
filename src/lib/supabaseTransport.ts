@@ -125,6 +125,13 @@ export function createSupabaseHost(code: string, events: HostEvents): HostSessio
       lastGame = game
       broadcastGame()
     },
+    sendGameTo(playerId, game) {
+      void channel.send({
+        type: 'broadcast',
+        event: 'game_state',
+        payload: { game, targetId: playerId },
+      })
+    },
     close() {
       closed = true
       void supabase.removeChannel(channel)
@@ -174,7 +181,10 @@ export function joinSupabaseRoom(
       events.onRoom(lastState, lastPlayers)
     })
     .on('broadcast', { event: 'game_state' }, ({ payload }) => {
-      events.onGame?.((payload as { game: unknown }).game)
+      const { game, targetId } = payload as { game: unknown; targetId?: string }
+      // Estado direcionado (ex.: navios do dono) só vale para o destinatário.
+      if (targetId && targetId !== player.id) return
+      events.onGame?.(game)
     })
     .subscribe((status) => {
       if (closed) return

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { QRCodeSVG } from 'qrcode.react'
+import BattleshipBoard from '../components/BattleshipBoard'
 import HangmanFigure from '../components/HangmanFigure'
 import Scoreboard from '../components/Scoreboard'
 import TestPanel from '../components/TestPanel'
@@ -14,6 +15,13 @@ import {
   toPublicState,
   type HangmanState,
 } from '../game/hangman'
+import {
+  applyShot,
+  createBattleshipMatch,
+  toBattleshipPublicState,
+  TOTAL_PARTS,
+  type BattleshipState,
+} from '../game/battleship'
 import {
   applyFlip,
   createMemoryMatch,
@@ -66,8 +74,8 @@ const STATUS_LABEL: Record<ConnStatus, string> = {
   error: 'Erro de conexão',
 }
 
-type SelectedGame = 'forca' | 'velha' | 'memoria'
-type AnyGameState = HangmanState | TicTacToeState | MemoryState
+type SelectedGame = 'forca' | 'velha' | 'memoria' | 'batalha'
+type AnyGameState = HangmanState | TicTacToeState | MemoryState | BattleshipState
 
 const GAME_MENU: {
   id: SelectedGame
@@ -88,6 +96,13 @@ const GAME_MENU: {
     emoji: '❌⭕',
     name: 'Jogo da Velha',
     description: 'Duelo clássico para 2 jogadores',
+    minPlayers: 2,
+  },
+  {
+    id: 'batalha',
+    emoji: '⚓',
+    name: 'Batalha Naval',
+    description: 'Afunde a frota do adversário',
     minPlayers: 2,
   },
   {
@@ -126,9 +141,17 @@ export default function TvPage() {
           ? toPublicState(next)
           : next.game === 'memoria'
             ? toMemoryPublicState(next)
-            : next
+            : next.game === 'batalha'
+              ? toBattleshipPublicState(next)
+              : next
         : null,
     )
+    if (next?.game === 'batalha') {
+      // Cada duelista recebe, numa mensagem separada, só os próprios navios.
+      for (const id of next.duelists) {
+        sessionRef.current?.sendGameTo(id, toBattleshipPublicState(next, id))
+      }
+    }
   }, [])
 
   const handleAction = useCallback(
@@ -144,9 +167,13 @@ export default function TvPage() {
             ? action.type === 'place-mark'
               ? applyMove(current, playerId, action.cell, playersRef.current)
               : null
-            : action.type === 'flip-card'
-              ? applyFlip(current, playerId, action.card, playersRef.current)
-              : null
+            : current.game === 'memoria'
+              ? action.type === 'flip-card'
+                ? applyFlip(current, playerId, action.card, playersRef.current)
+                : null
+              : action.type === 'fire-shot'
+                ? applyShot(current, playerId, action.cell, playersRef.current)
+                : null
       if (next) updateGame(next)
     },
     [updateGame],
@@ -204,6 +231,11 @@ export default function TvPage() {
         lastMessage: `Um jogador saiu. Vez de ${nextPlayer?.name ?? ''}.`,
       })
     }
+    if (current?.game === 'batalha') {
+      for (const id of current.duelists) {
+        sessionRef.current?.sendGameTo(id, toBattleshipPublicState(current, id))
+      }
+    }
     return merged
   }, [updateGame])
 
@@ -230,8 +262,10 @@ export default function TvPage() {
     const current = gameRef.current
     if (
       current &&
-      current.game === 'velha' &&
-      (botIds.has(current.marks.X) || botIds.has(current.marks.O))
+      ((current.game === 'velha' &&
+        (botIds.has(current.marks.X) || botIds.has(current.marks.O))) ||
+        (current.game === 'batalha' &&
+          current.duelists.some((id) => botIds.has(id))))
     ) {
       updateGame(null)
       setRoomState('lobby')
@@ -253,6 +287,15 @@ export default function TvPage() {
       const candidates = untried.slice(0, 4)
       const letter = candidates[Math.floor(Math.random() * candidates.length)]
       handleAction(botId, { type: 'guess-letter', letter })
+    } else if (current.game === 'batalha') {
+      const opponentId = current.duelists.find((id) => id !== botId)!
+      const shots = current.boards[opponentId].incomingShots
+      const options = Array.from({ length: 64 }, (_, cell) => cell).filter(
+        (cell) => !shots[cell],
+      )
+      if (options.length === 0) return
+      const cell = options[Math.floor(Math.random() * options.length)]
+      handleAction(botId, { type: 'fire-shot', cell })
     } else if (current.game === 'memoria') {
       const flipRandomCard = () => {
         const state = gameRef.current
@@ -353,6 +396,18 @@ export default function TvPage() {
   }
 
   const startGame = () => {
+    if (selectedGame === 'batalha') {
+      const match = createBattleshipMatch({
+        round: 1,
+        players: playersRef.current,
+        scores: {},
+        starterId: playersRef.current[0]?.id ?? null,
+      })
+      if (!match) return
+      changeRoomState('started')
+      updateGame(match)
+      return
+    }
     if (selectedGame === 'memoria') {
       changeRoomState('started')
       updateGame(
@@ -409,6 +464,22 @@ export default function TvPage() {
         scores: current.scores,
         starterId,
         queue,
+      })
+      if (match) updateGame(match)
+      return
+    }
+    if (current.game === 'batalha') {
+      const duelists = current.duelists
+        .map((id) => playersRef.current.find((pl) => pl.id === id))
+        .filter((pl): pl is Player => Boolean(pl))
+      const match = createBattleshipMatch({
+        round: current.round + 1,
+        players: duelists,
+        scores: current.scores,
+        starterId:
+          current.starterId === current.duelists[0]
+            ? current.duelists[1]
+            : current.duelists[0],
       })
       if (match) updateGame(match)
       return
@@ -552,9 +623,11 @@ export default function TvPage() {
                         : `O ${option.name} precisa de ${option.minPlayers} jogadores — falta ${missing}.`}
                     </p>
                   )}
-                  {selectedGame === 'velha' && players.length > 2 && (
+                  {(selectedGame === 'velha' || selectedGame === 'batalha') && players.length > 2 && (
                     <p className="muted center">
-                      Os dois primeiros jogam (X e O); os demais assistem.
+                      {selectedGame === 'velha'
+                        ? 'Os dois primeiros jogam (X e O); os demais assistem e rotacionam.'
+                        : 'Os dois primeiros duelam; os demais assistem.'}
                     </p>
                   )}
                 </>
@@ -623,6 +696,81 @@ export default function TvPage() {
                           {players.length > 2
                             ? 'Próxima partida →'
                             : 'Revanche →'}
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                ) : game.game === 'batalha' ? (
+                  <div className="tv-game-center">
+                    <p className="game-category">
+                      ⚓ Batalha Naval · Partida {game.round}
+                    </p>
+                    <div className="battleship-tv-boards">
+                      {game.duelists.map((id) => {
+                        const player = players.find((pl) => pl.id === id)
+                        const board = game.boards[id]
+                        const remaining = board.ships.reduce(
+                          (sum, ship) => sum + ship.size - ship.hits.length,
+                          0,
+                        )
+                        const sunk = board.ships.filter(
+                          (ship) => ship.hits.length === ship.size,
+                        ).length
+                        return (
+                          <div
+                            key={id}
+                            className={`battleship-tv-side ${
+                              game.phase === 'playing' && game.currentPlayerId === id
+                                ? 'battleship-tv-turn'
+                                : ''
+                            }`}
+                            style={
+                              player
+                                ? ({ '--player-color': player.color } as React.CSSProperties)
+                                : undefined
+                            }
+                          >
+                            <p className="battleship-tv-name">
+                              {player?.avatar} {player?.name ?? '—'}
+                              {game.winnerId === id ? ' 👑' : ''}
+                            </p>
+                            <BattleshipBoard
+                              shots={board.incomingShots}
+                              shipCells={
+                                game.phase === 'round-over'
+                                  ? board.ships.flatMap((ship) => ship.cells)
+                                  : []
+                              }
+                              lastShotCell={
+                                game.lastShot && game.lastShot.playerId !== id
+                                  ? game.lastShot.cell
+                                  : null
+                              }
+                            />
+                            <p className="muted center">
+                              🚢 {remaining}/{TOTAL_PARTS} partes restantes
+                              {sunk > 0 ? ` · ${sunk} navio(s) afundado(s)` : ''}
+                            </p>
+                          </div>
+                        )
+                      })}
+                    </div>
+                    <p className="game-message">{game.lastMessage}</p>
+                    {game.phase === 'playing' ? (
+                      <p className="turn-banner">
+                        {(() => {
+                          const current = players.find(
+                            (pl) => pl.id === game.currentPlayerId,
+                          )
+                          return current
+                            ? `${current.avatar} Vez de ${current.name} atirar`
+                            : 'Aguardando jogador reconectar…'
+                        })()}
+                      </p>
+                    ) : (
+                      <div className="btn-row">
+                        <button className="btn btn-start" onClick={nextRound}>
+                          Revanche →
                         </button>
                       </div>
                     )}
