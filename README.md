@@ -37,15 +37,19 @@ cada jogador é o controle** — sem instalar nada, é só escanear o QR Code.
    após 1,5 segundo e a vez passa. Os emojis das cartas viradas para baixo
    nunca são enviados aos celulares.
    Na **Batalha Naval** (2 jogadores; os demais assistem), cada um tem um
-   tabuleiro 8x8 (A–H × 1–8) com 5 navios (tamanhos 4, 3, 2, 2 e 1 = 12
-   partes) posicionados automaticamente ao acaso, sem sobreposição. A TV
+   tabuleiro 8x8 (A–H × 1–8) e recebe 4 navios de tamanhos diferentes
+   (5, 4, 3 e 2 = 14 partes) numa ordem aleatória para posicionar no
+   próprio mapa pelo celular: escolhe o navio, gira (horizontal/vertical),
+   toca na casa, pode mover/retirar, usar o botão Aleatório e confirmar
+   com "Pronto!"; a TV mostra só o status de posicionamento de cada um e
+   a batalha começa quando os dois confirmam. A TV
    mostra os dois tabuleiros lado a lado só com os tiros (💧 água, 🔥
    acerto), as partes restantes de cada um e de quem é a vez — os navios
    ficam escondidos até o fim, quando são revelados. No celular há abas
    "Atacar" (tabuleiro do adversário clicável, casas atacadas desabilitadas)
    e "Ver Meu Mapa" (seus navios e os tiros recebidos); cada jogador só
    recebe os próprios navios. Acertar mantém a vez e afundar um navio
-   inteiro gera aviso na TV; vence quem acertar as 12 partes (+100).
+   inteiro gera aviso na TV; vence quem acertar as 14 partes (+100).
 
 ## Rodando localmente
 

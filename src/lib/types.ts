@@ -29,6 +29,11 @@ export type GameAction =
   | { type: 'place-mark'; cell: number }
   | { type: 'flip-card'; card: number }
   | { type: 'fire-shot'; cell: number }
+  | { type: 'place-ship'; size: number; cell: number; horizontal: boolean }
+  | { type: 'remove-ship'; size: number }
+  | { type: 'random-fleet' }
+  | { type: 'clear-fleet' }
+  | { type: 'confirm-fleet' }
 
 export interface HostEvents {
   onPlayers: (players: Player[]) => void

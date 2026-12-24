@@ -16,6 +16,11 @@ import {
   type HangmanState,
 } from '../game/hangman'
 import {
+  applyClearFleet,
+  applyConfirmFleet,
+  applyPlacement,
+  applyRandomFleet,
+  applyRemoveShip,
   applyShot,
   createBattleshipMatch,
   toBattleshipPublicState,
@@ -173,7 +178,23 @@ export default function TvPage() {
                 : null
               : action.type === 'fire-shot'
                 ? applyShot(current, playerId, action.cell, playersRef.current)
-                : null
+                : action.type === 'place-ship'
+                  ? applyPlacement(
+                      current,
+                      playerId,
+                      action.size,
+                      action.cell,
+                      action.horizontal,
+                    )
+                  : action.type === 'remove-ship'
+                    ? applyRemoveShip(current, playerId, action.size)
+                    : action.type === 'random-fleet'
+                      ? applyRandomFleet(current, playerId)
+                      : action.type === 'clear-fleet'
+                        ? applyClearFleet(current, playerId)
+                        : action.type === 'confirm-fleet'
+                          ? applyConfirmFleet(current, playerId, playersRef.current)
+                          : null
       if (next) updateGame(next)
     },
     [updateGame],
@@ -275,7 +296,19 @@ export default function TvPage() {
 
   const simulateBotMove = useCallback(() => {
     const current = gameRef.current
-    if (!current || current.phase !== 'playing') return
+    if (!current) return
+    // Batalha Naval: na fase de posicionamento, o bot monta a frota ao
+    // acaso e confirma; depois atira normalmente.
+    if (current.game === 'batalha' && current.phase === 'placing') {
+      const botId = current.duelists.find(
+        (id) => !current.ready[id] && botsRef.current.some((bot) => bot.id === id),
+      )
+      if (!botId) return
+      handleAction(botId, { type: 'random-fleet' })
+      handleAction(botId, { type: 'confirm-fleet' })
+      return
+    }
+    if (current.phase !== 'playing') return
     const botId = current.currentPlayerId
     if (!botId || !botsRef.current.some((bot) => bot.id === botId)) return
 
@@ -748,15 +781,24 @@ export default function TvPage() {
                               }
                             />
                             <p className="muted center">
-                              🚢 {remaining}/{TOTAL_PARTS} partes restantes
-                              {sunk > 0 ? ` · ${sunk} navio(s) afundado(s)` : ''}
+                              {game.phase === 'placing'
+                                ? game.ready[id]
+                                  ? '✅ Frota pronta!'
+                                  : `🛠️ Posicionando navios… ${board.ships.length}/4`
+                                : `🚢 ${remaining}/${TOTAL_PARTS} partes restantes${
+                                    sunk > 0 ? ` · ${sunk} navio(s) afundado(s)` : ''
+                                  }`}
                             </p>
                           </div>
                         )
                       })}
                     </div>
                     <p className="game-message">{game.lastMessage}</p>
-                    {game.phase === 'playing' ? (
+                    {game.phase === 'placing' ? (
+                      <p className="turn-banner">
+                        🛠️ Posicionando as frotas nos celulares…
+                      </p>
+                    ) : game.phase === 'playing' ? (
                       <p className="turn-banner">
                         {(() => {
                           const current = players.find(
@@ -964,13 +1006,19 @@ export default function TvPage() {
       <TestPanel
         joinLink={joinUrl(code)}
         bots={bots}
-        botTurnName={
-          game &&
-          game.phase === 'playing' &&
-          bots.some((bot) => bot.id === game.currentPlayerId)
+        botTurnName={(() => {
+          if (!game) return null
+          if (game.game === 'batalha' && game.phase === 'placing') {
+            const waiting = game.duelists.find(
+              (id) => !game.ready[id] && bots.some((bot) => bot.id === id),
+            )
+            return bots.find((bot) => bot.id === waiting)?.name ?? null
+          }
+          return game.phase === 'playing' &&
+            bots.some((bot) => bot.id === game.currentPlayerId)
             ? (bots.find((bot) => bot.id === game.currentPlayerId)?.name ?? null)
             : null
-        }
+        })()}
         onAddBot={addBot}
         onSimulateBotMove={simulateBotMove}
         onRemoveBots={removeBots}

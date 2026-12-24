@@ -2,9 +2,11 @@ import type { Player } from '../lib/types'
 
 /**
  * Batalha Naval — lógica pura, executada na TV (autoridade do jogo).
- * Tabuleiro 8x8 (linhas A–H, colunas 1–8), 5 navios por jogador
- * (tamanhos 4, 3, 2, 2 e 1 = 12 partes), posicionados automaticamente
- * ao acaso, sem sobreposição. Só os 2 primeiros da sala jogam.
+ * Tabuleiro 8x8 (linhas A–H, colunas 1–8), 4 navios por jogador, todos
+ * de tamanhos diferentes (5, 4, 3 e 2 = 14 partes). Cada jogador recebe
+ * os navios numa ordem aleatória e escolhe onde colocar cada um no seu
+ * mapa (fase de posicionamento; botão de aleatório para quem quiser).
+ * Só os 2 primeiros da sala jogam.
  * Acertou: continua atirando. Errou: passa a vez.
  * O estado público mostra apenas os tiros; cada jogador recebe os
  * próprios navios numa mensagem separada (myShips) e os navios do
@@ -12,7 +14,7 @@ import type { Player } from '../lib/types'
  */
 
 export const BOARD_SIZE = 8
-export const SHIP_SIZES = [4, 3, 2, 2, 1]
+export const SHIP_SIZES = [5, 4, 3, 2]
 export const TOTAL_PARTS = SHIP_SIZES.reduce((sum, size) => sum + size, 0)
 export const POINTS_WIN = 100
 
@@ -34,10 +36,14 @@ export interface PlayerBoard {
 export interface BattleshipState {
   game: 'batalha'
   round: number
-  phase: 'playing' | 'round-over'
+  phase: 'placing' | 'playing' | 'round-over'
   /** IDs dos 2 duelistas, na ordem de entrada. */
   duelists: [string, string]
   boards: Record<string, PlayerBoard>
+  /** Ordem aleatória em que cada jogador recebeu os navios. */
+  fleetOrder: Record<string, number[]>
+  /** Quem já confirmou o posicionamento. */
+  ready: Record<string, boolean>
   currentPlayerId: string
   starterId: string
   scores: Record<string, number>
@@ -50,7 +56,7 @@ export interface BattleshipState {
 export interface BattleshipPublicState {
   game: 'batalha'
   round: number
-  phase: 'playing' | 'round-over'
+  phase: 'placing' | 'playing' | 'round-over'
   duelists: [string, string]
   /** Tiros recebidos em cada tabuleiro (só acertos e erros, sem navios). */
   shots: Record<string, Record<number, ShotResult>>
@@ -65,6 +71,14 @@ export interface BattleshipPublicState {
   lastShot: { playerId: string; cell: number; result: ShotResult } | null
   /** Casas dos MEUS navios — preenchido só na mensagem para o dono. */
   myShips: number[]
+  /** Meus navios posicionados, por tamanho — só na mensagem para o dono. */
+  myPlacedShips: { size: number; cells: number[] }[]
+  /** Ordem aleatória dos meus navios — só na mensagem para o dono. */
+  myFleetOrder: number[]
+  /** Quantos navios cada duelista já posicionou (sem revelar onde). */
+  placedCount: Record<string, number>
+  /** Quem já confirmou o posicionamento. */
+  ready: Record<string, boolean>
   /** Revelação final: casas de todos os navios, só no fim da partida. */
   revealedShips: Record<string, number[]> | null
 }
@@ -112,6 +126,18 @@ export function toBattleshipPublicState(
       viewerId && state.boards[viewerId]
         ? state.boards[viewerId].ships.flatMap((ship) => ship.cells)
         : [],
+    myPlacedShips:
+      viewerId && state.boards[viewerId]
+        ? state.boards[viewerId].ships.map((ship) => ({
+            size: ship.size,
+            cells: ship.cells,
+          }))
+        : [],
+    myFleetOrder: viewerId ? (state.fleetOrder[viewerId] ?? []) : [],
+    placedCount: Object.fromEntries(
+      state.duelists.map((id) => [id, state.boards[id].ships.length]),
+    ),
+    ready: state.ready,
     revealedShips: over
       ? Object.fromEntries(
           state.duelists.map((id) => [
@@ -134,7 +160,7 @@ export function isBattleshipPublicState(
 }
 
 /** Posiciona a frota ao acaso, sem sobreposição e dentro do tabuleiro. */
-function placeFleet(): Ship[] {
+export function randomFleet(): Ship[] {
   const occupied = new Set<number>()
   const ships: Ship[] = []
   for (const size of SHIP_SIZES) {
@@ -172,20 +198,33 @@ export function createBattleshipMatch(options: {
   const [first, second] = options.players
   if (!first || !second) return null
   const starter = options.starterId === second.id ? second : first
+  const shuffledSizes = () => {
+    const sizes = [...SHIP_SIZES]
+    for (let i = sizes.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1))
+      ;[sizes[i], sizes[j]] = [sizes[j], sizes[i]]
+    }
+    return sizes
+  }
   return {
     game: 'batalha',
     round: options.round,
-    phase: 'playing',
+    phase: 'placing',
     duelists: [first.id, second.id],
     boards: {
-      [first.id]: { ships: placeFleet(), incomingShots: {} },
-      [second.id]: { ships: placeFleet(), incomingShots: {} },
+      [first.id]: { ships: [], incomingShots: {} },
+      [second.id]: { ships: [], incomingShots: {} },
     },
+    fleetOrder: {
+      [first.id]: shuffledSizes(),
+      [second.id]: shuffledSizes(),
+    },
+    ready: { [first.id]: false, [second.id]: false },
     currentPlayerId: starter.id,
     starterId: starter.id,
     scores: { ...options.scores },
     winnerId: null,
-    lastMessage: `Partida ${options.round}! ⚓ Frotas posicionadas em segredo. Vez de ${starter.name} atirar.`,
+    lastMessage: `Partida ${options.round}! ⚓ Cada um posiciona seus 4 navios no celular.`,
     lastShot: null,
   }
 }
@@ -263,5 +302,125 @@ export function applyShot(
     lastMessage: sunk
       ? `💥 Navio afundado! ${shooter?.name ?? 'Jogador'} destruiu o navio de tamanho ${updatedShip.size} em ${label}. Restam ${remaining} partes. Atira de novo! 🎯`
       : `🔥 ${shooter?.name ?? 'Jogador'} acertou em ${label}! Restam ${remaining} partes do adversário. Atira de novo! 🎯`,
+  }
+}
+
+/** Casas que um navio ocuparia a partir da âncora; null se sair do tabuleiro. */
+export function shipCells(
+  size: number,
+  anchor: number,
+  horizontal: boolean,
+): number[] | null {
+  const row = Math.floor(anchor / BOARD_SIZE)
+  const col = anchor % BOARD_SIZE
+  const cells: number[] = []
+  for (let i = 0; i < size; i++) {
+    const r = horizontal ? row : row + i
+    const c = horizontal ? col + i : col
+    if (r >= BOARD_SIZE || c >= BOARD_SIZE) return null
+    cells.push(r * BOARD_SIZE + c)
+  }
+  return cells
+}
+
+function withBoard(
+  state: BattleshipState,
+  playerId: string,
+  ships: Ship[],
+): BattleshipState {
+  return {
+    ...state,
+    boards: {
+      ...state.boards,
+      [playerId]: { ...state.boards[playerId], ships },
+    },
+  }
+}
+
+/**
+ * Posiciona (ou move) um navio do jogador na fase de posicionamento.
+ * Retorna null se inválido: fora da fase, já confirmado, tamanho que não
+ * é da frota, fora do tabuleiro ou sobrepondo outro navio.
+ */
+export function applyPlacement(
+  state: BattleshipState,
+  playerId: string,
+  size: number,
+  anchor: number,
+  horizontal: boolean,
+): BattleshipState | null {
+  if (state.phase !== 'placing' || state.ready[playerId]) return null
+  if (!state.duelists.includes(playerId) || !SHIP_SIZES.includes(size)) return null
+  const cells = shipCells(size, anchor, horizontal)
+  if (!cells) return null
+  const others = state.boards[playerId].ships.filter((ship) => ship.size !== size)
+  const occupied = new Set(others.flatMap((ship) => ship.cells))
+  if (cells.some((cell) => occupied.has(cell))) return null
+  return withBoard(state, playerId, [...others, { size, cells, hits: [] }])
+}
+
+export function applyRemoveShip(
+  state: BattleshipState,
+  playerId: string,
+  size: number,
+): BattleshipState | null {
+  if (state.phase !== 'placing' || state.ready[playerId]) return null
+  if (!state.duelists.includes(playerId)) return null
+  const ships = state.boards[playerId].ships.filter((ship) => ship.size !== size)
+  if (ships.length === state.boards[playerId].ships.length) return null
+  return withBoard(state, playerId, ships)
+}
+
+/** Posiciona a frota inteira ao acaso (botão Aleatório / bot de teste). */
+export function applyRandomFleet(
+  state: BattleshipState,
+  playerId: string,
+): BattleshipState | null {
+  if (state.phase !== 'placing' || state.ready[playerId]) return null
+  if (!state.duelists.includes(playerId)) return null
+  return withBoard(state, playerId, randomFleet())
+}
+
+export function applyClearFleet(
+  state: BattleshipState,
+  playerId: string,
+): BattleshipState | null {
+  if (state.phase !== 'placing' || state.ready[playerId]) return null
+  if (!state.duelists.includes(playerId)) return null
+  if (state.boards[playerId].ships.length === 0) return null
+  return withBoard(state, playerId, [])
+}
+
+/**
+ * Confirma o posicionamento. Quando os dois confirmam, a batalha começa
+ * e quem foi sorteado para começar atira primeiro.
+ */
+export function applyConfirmFleet(
+  state: BattleshipState,
+  playerId: string,
+  players: Player[],
+): BattleshipState | null {
+  if (state.phase !== 'placing' || state.ready[playerId]) return null
+  if (!state.duelists.includes(playerId)) return null
+  if (state.boards[playerId].ships.length !== SHIP_SIZES.length) return null
+  const ready = { ...state.ready, [playerId]: true }
+  const player = players.find((p) => p.id === playerId)
+  if (!state.duelists.every((id) => ready[id])) {
+    const opponent = players.find(
+      (p) => p.id === state.duelists.find((id) => id !== playerId),
+    )
+    return {
+      ...state,
+      ready,
+      lastMessage: `✅ ${player?.name ?? 'Jogador'} posicionou a frota! Aguardando ${opponent?.name ?? 'o adversário'}…`,
+    }
+  }
+  const starter = players.find((p) => p.id === state.starterId)
+  return {
+    ...state,
+    ready,
+    phase: 'playing',
+    currentPlayerId: state.starterId,
+    lastMessage: `⚓ Frotas prontas! Vez de ${starter?.name ?? ''} atirar.`,
   }
 }
