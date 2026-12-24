@@ -13,6 +13,17 @@
   </head>
   <body style="background:#1b1035;margin:0">
     <div id="root"><p style="color:#fff7ed;font-family:sans-serif;text-align:center;padding-top:40vh;font-size:24px">🎉 Carregando o Party Game…</p></div>
+    <script>
+      window.onerror = function (message) {
+        var el = document.getElementById('root');
+        if (el && el.textContent.indexOf('Carregando') !== -1) {
+          el.innerHTML =
+            '<p style="color:#ffb340;font-family:sans-serif;text-align:center;padding:35vh 24px 0;font-size:20px">Ops, o navegador da TV tropeçou: ' +
+            message +
+            '</p>';
+        }
+      };
+    </script>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
