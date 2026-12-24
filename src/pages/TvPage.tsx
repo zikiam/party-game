@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { QRCodeSVG } from 'qrcode.react'
 import BattleshipBoard from '../components/BattleshipBoard'
+import Confetti from '../components/Confetti'
 import Dice from '../components/Dice'
 import HangmanFigure from '../components/HangmanFigure'
 import LudoBoard from '../components/LudoBoard'
@@ -159,6 +160,8 @@ export default function TvPage() {
   const realPlayersRef = useRef<Player[]>([])
   const botsRef = useRef<Player[]>([])
   const botCounterRef = useRef(0)
+  const ludoHomeCountRef = useRef(0)
+  const [confettiBurst, setConfettiBurst] = useState(0)
   const gameRef = useRef<AnyGameState | null>(null)
 
   const updateGame = useCallback((next: AnyGameState | null) => {
@@ -457,6 +460,26 @@ export default function TvPage() {
       sessionRef.current = null
     }
   }, [code, handleAction, syncPlayers])
+
+  // Ludo: confetes quando um peão chega ao fim.
+  useEffect(() => {
+    if (!game || game.game !== 'ludo') {
+      ludoHomeCountRef.current = 0
+      return
+    }
+    const homeCount = game.playerIds.reduce(
+      (sum, id) =>
+        sum + game.pawns[id].filter((progress) => progress >= HOME_PROGRESS).length,
+      0,
+    )
+    if (homeCount > ludoHomeCountRef.current) {
+      setConfettiBurst((burst) => burst + 1)
+      const timer = window.setTimeout(() => setConfettiBurst(0), 3000)
+      ludoHomeCountRef.current = homeCount
+      return () => window.clearTimeout(timer)
+    }
+    ludoHomeCountRef.current = homeCount
+  }, [game])
 
   // Memória: cartas que não formaram par viram de volta após 1,5s.
   useEffect(() => {
@@ -820,6 +843,7 @@ export default function TvPage() {
                     <p className="game-category">🎲 Ludo · Partida {game.round}</p>
                     <div className="ludo-tv-wrap">
                       <LudoBoard game={game} players={players} />
+                      {confettiBurst > 0 && <Confetti key={confettiBurst} />}
                       <div className="ludo-tv-dice">
                         <Dice value={game.dice} rollCount={game.rollCount} size={92} />
                       </div>

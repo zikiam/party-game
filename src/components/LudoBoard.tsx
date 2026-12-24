@@ -50,10 +50,10 @@ function pawnCoord(
   if (progress === -1) {
     const [baseRow, baseCol] = BASE_CORNERS[colorIndex]
     const spots: [number, number][] = [
-      [1.5, 1.5],
-      [1.5, 3.5],
-      [3.5, 1.5],
-      [3.5, 3.5],
+      [2, 2],
+      [2, 4],
+      [4, 2],
+      [4, 4],
     ]
     const [r, c] = spots[pawn]
     return [baseRow + r, baseCol + c]
