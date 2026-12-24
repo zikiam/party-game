@@ -406,10 +406,8 @@ export default function TvPage() {
         }
         return
       }
-      if (isBot(current.currentPlayerId)) {
-        handleAction(current.currentPlayerId, { type: 'pass-turn' })
-        return
-      }
+      // Primeiro os bots da mesa respondem; com todos os votos dados,
+      // o bot da vez passa. Assim dá para ver os votos subindo na TV.
       const voter = current.playerIds.find(
         (id) => id !== current.currentPlayerId && isBot(id) && !(id in current.votes),
       )
@@ -418,6 +416,10 @@ export default function TvPage() {
           type: 'vote-answer',
           vote: Math.random() > 0.5 ? 'sim' : 'nao',
         })
+        return
+      }
+      if (isBot(current.currentPlayerId)) {
+        handleAction(current.currentPlayerId, { type: 'pass-turn' })
       }
       return
     }
@@ -1420,12 +1422,11 @@ export default function TvPage() {
                 ? game.playerIds.find(
                     (id) => id !== game.guesserId && isBot(id) && !(id in game.guessVotes),
                   )
-                : isBot(game.currentPlayerId)
-                  ? game.currentPlayerId
-                  : game.playerIds.find(
-                      (id) =>
-                        id !== game.currentPlayerId && isBot(id) && !(id in game.votes),
-                    )
+                : (game.playerIds.find(
+                    (id) =>
+                      id !== game.currentPlayerId && isBot(id) && !(id in game.votes),
+                  ) ??
+                  (isBot(game.currentPlayerId) ? game.currentPlayerId : undefined))
             return bots.find((bot) => bot.id === actor)?.name ?? null
           }
           if (game.game === 'batalha' && game.phase === 'placing') {
