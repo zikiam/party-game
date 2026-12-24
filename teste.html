@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Diagnóstico Party Game</title>
+    <style>
+      body { background: #1b1035; color: #fff7ed; font-family: sans-serif; padding: 32px; font-size: 22px; line-height: 1.5; }
+      .ok { color: #6bcb77; } .no { color: #ff8a8e; }
+      #ua { font-size: 17px; color: #ffb340; word-break: break-all; }
+    </style>
+  </head>
+  <body>
+    <h1>Diagnóstico do navegador da TV</h1>
+    <p id="ua"></p>
+    <div id="out"></div>
+    <script>
+      var out = document.getElementById('out');
+      function line(label, value) {
+        var p = document.createElement('p');
+        p.innerHTML = label + ': <b class="' + (value ? 'ok' : 'no') + '">' + (value ? 'SIM' : 'NÃO') + '</b>';
+        out.appendChild(p);
+      }
+      document.getElementById('ua').textContent = navigator.userAgent;
+      line('JavaScript básico', true);
+      line('Promise', typeof Promise !== 'undefined');
+      line('fetch', typeof fetch !== 'undefined');
+      line('WebSocket', typeof WebSocket !== 'undefined');
+      line('RTCPeerConnection (WebRTC)', typeof RTCPeerConnection !== 'undefined' || typeof webkitRTCPeerConnection !== 'undefined');
+      line('Symbol', typeof Symbol !== 'undefined');
+      line('Map/Set', typeof Map !== 'undefined' && typeof Set !== 'undefined');
+      line('localStorage', (function () { try { localStorage.setItem('t', '1'); localStorage.removeItem('t'); return true; } catch (e) { return false; } })());
+      line('CSS variáveis', window.CSS && CSS.supports && CSS.supports('color', 'var(--x)'));
+      line('CSS grid', window.CSS && CSS.supports && CSS.supports('display', 'grid'));
+      line('Módulos ES (script type=module)', 'noModule' in document.createElement('script'));
+
+      var erros = [];
+      window.onerror = function (message) {
+        erros.push(String(message));
+        var p = document.createElement('p');
+        p.className = 'no';
+        p.textContent = 'ERRO: ' + message;
+        out.appendChild(p);
+      };
+
+      // Tenta carregar os arquivos legados do jogo e relata o resultado.
+      function loadScript(src, label, done) {
+        var s = document.createElement('script');
+        s.src = src;
+        s.onload = function () { line(label + ' carregou', true); done && done(true); };
+        s.onerror = function () { line(label + ' carregou', false); done && done(false); };
+        document.body.appendChild(s);
+      }
+      loadScript('assets/polyfills-legacy-BRdCmJDc.js?v=diag1', 'Polyfills legados', function (ok) {
+        line('SystemJS disponível', typeof System !== 'undefined');
+        if (ok && typeof System !== 'undefined') {
+          System.import('assets/index-legacy-C0G-JEWC.js?v=diag1').then(function () {
+            line('Jogo legado iniciou', true);
+          }, function (err) {
+            var p = document.createElement('p');
+            p.className = 'no';
+            p.textContent = 'ERRO ao iniciar o jogo: ' + (err && err.message ? err.message : err);
+            out.appendChild(p);
+          });
+        }
+      });
+    </script>
+  </body>
+</html>
