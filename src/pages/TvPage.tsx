@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { QRCodeSVG } from 'qrcode.react'
 import BattleshipBoard from '../components/BattleshipBoard'
+import Dice from '../components/Dice'
 import HangmanFigure from '../components/HangmanFigure'
+import LudoBoard from '../components/LudoBoard'
 import Scoreboard from '../components/Scoreboard'
 import TestPanel from '../components/TestPanel'
 import TicTacToeBoard from '../components/TicTacToeBoard'
@@ -27,6 +29,16 @@ import {
   TOTAL_PARTS,
   type BattleshipState,
 } from '../game/battleship'
+import {
+  applyMove as applyLudoMove,
+  applyPass as applyLudoPass,
+  applyRoll as applyLudoRoll,
+  createLudoMatch,
+  validMoves as ludoValidMoves,
+  HOME_PROGRESS,
+  LUDO_COLORS,
+  type LudoState,
+} from '../game/ludo'
 import {
   applyFlip,
   createMemoryMatch,
@@ -79,8 +91,13 @@ const STATUS_LABEL: Record<ConnStatus, string> = {
   error: 'Erro de conexão',
 }
 
-type SelectedGame = 'forca' | 'velha' | 'memoria' | 'batalha'
-type AnyGameState = HangmanState | TicTacToeState | MemoryState | BattleshipState
+type SelectedGame = 'forca' | 'velha' | 'memoria' | 'batalha' | 'ludo'
+type AnyGameState =
+  | HangmanState
+  | TicTacToeState
+  | MemoryState
+  | BattleshipState
+  | LudoState
 
 const GAME_MENU: {
   id: SelectedGame
@@ -108,6 +125,13 @@ const GAME_MENU: {
     emoji: '⚓',
     name: 'Batalha Naval',
     description: 'Afunde a frota do adversário',
+    minPlayers: 2,
+  },
+  {
+    id: 'ludo',
+    emoji: '🎲',
+    name: 'Ludo',
+    description: 'Corrida de peões para 2 a 4 jogadores',
     minPlayers: 2,
   },
   {
@@ -176,7 +200,15 @@ export default function TvPage() {
               ? action.type === 'flip-card'
                 ? applyFlip(current, playerId, action.card, playersRef.current)
                 : null
-              : action.type === 'fire-shot'
+              : current.game === 'ludo'
+                ? action.type === 'roll-dice'
+                  ? applyLudoRoll(current, playerId, playersRef.current)
+                  : action.type === 'move-pawn'
+                    ? applyLudoMove(current, playerId, action.pawn, playersRef.current)
+                    : action.type === 'pass-turn'
+                      ? applyLudoPass(current, playerId, playersRef.current)
+                      : null
+                : action.type === 'fire-shot'
                 ? applyShot(current, playerId, action.cell, playersRef.current)
                 : action.type === 'place-ship'
                   ? applyPlacement(
@@ -286,7 +318,9 @@ export default function TvPage() {
       ((current.game === 'velha' &&
         (botIds.has(current.marks.X) || botIds.has(current.marks.O))) ||
         (current.game === 'batalha' &&
-          current.duelists.some((id) => botIds.has(id))))
+          current.duelists.some((id) => botIds.has(id))) ||
+        (current.game === 'ludo' &&
+          current.playerIds.some((id) => botIds.has(id))))
     ) {
       updateGame(null)
       setRoomState('lobby')
@@ -329,6 +363,22 @@ export default function TvPage() {
       if (options.length === 0) return
       const cell = options[Math.floor(Math.random() * options.length)]
       handleAction(botId, { type: 'fire-shot', cell })
+    } else if (current.game === 'ludo') {
+      const finishBotTurn = () => {
+        const state = gameRef.current
+        if (!state || state.game !== 'ludo' || state.phase !== 'playing') return
+        if (state.currentPlayerId !== botId || state.dice === null) return
+        const moves = ludoValidMoves(state, botId)
+        if (moves.length === 0) handleAction(botId, { type: 'pass-turn' })
+        else handleAction(botId, { type: 'move-pawn', pawn: moves[0] })
+      }
+      if (current.dice === null) {
+        handleAction(botId, { type: 'roll-dice' })
+        // Um clique = jogada inteira: move logo depois de mostrar o dado.
+        window.setTimeout(finishBotTurn, 650)
+      } else {
+        finishBotTurn()
+      }
     } else if (current.game === 'memoria') {
       const flipRandomCard = () => {
         const state = gameRef.current
@@ -429,6 +479,18 @@ export default function TvPage() {
   }
 
   const startGame = () => {
+    if (selectedGame === 'ludo') {
+      const match = createLudoMatch({
+        round: 1,
+        players: playersRef.current,
+        scores: {},
+        starterId: playersRef.current[0]?.id ?? null,
+      })
+      if (!match) return
+      changeRoomState('started')
+      updateGame(match)
+      return
+    }
     if (selectedGame === 'batalha') {
       const match = createBattleshipMatch({
         round: 1,
@@ -497,6 +559,21 @@ export default function TvPage() {
         scores: current.scores,
         starterId,
         queue,
+      })
+      if (match) updateGame(match)
+      return
+    }
+    if (current.game === 'ludo') {
+      const matchPlayers = current.playerIds
+        .map((id) => playersRef.current.find((pl) => pl.id === id))
+        .filter((pl): pl is Player => Boolean(pl))
+      const starterIndex = current.playerIds.indexOf(current.starterId)
+      const match = createLudoMatch({
+        round: current.round + 1,
+        players: matchPlayers,
+        scores: current.scores,
+        starterId:
+          current.playerIds[(starterIndex + 1) % current.playerIds.length],
       })
       if (match) updateGame(match)
       return
@@ -656,6 +733,11 @@ export default function TvPage() {
                         : `O ${option.name} precisa de ${option.minPlayers} jogadores — falta ${missing}.`}
                     </p>
                   )}
+                  {selectedGame === 'ludo' && players.length > 4 && (
+                    <p className="muted center">
+                      Os 4 primeiros jogam; os demais assistem.
+                    </p>
+                  )}
                   {(selectedGame === 'velha' || selectedGame === 'batalha') && players.length > 2 && (
                     <p className="muted center">
                       {selectedGame === 'velha'
@@ -729,6 +811,65 @@ export default function TvPage() {
                           {players.length > 2
                             ? 'Próxima partida →'
                             : 'Revanche →'}
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                ) : game.game === 'ludo' ? (
+                  <div className="tv-game-center">
+                    <p className="game-category">🎲 Ludo · Partida {game.round}</p>
+                    <div className="ludo-tv-wrap">
+                      <LudoBoard game={game} players={players} />
+                      <div className="ludo-tv-dice">
+                        <Dice value={game.dice} rollCount={game.rollCount} size={92} />
+                      </div>
+                    </div>
+                    <ul className="ludo-standings" aria-label="Peões que já chegaram">
+                      {game.playerIds.map((id, colorIndex) => {
+                        const player = players.find((pl) => pl.id === id)
+                        const home = game.pawns[id].filter(
+                          (progress) => progress >= HOME_PROGRESS,
+                        ).length
+                        const isTurn =
+                          game.phase === 'playing' && game.currentPlayerId === id
+                        return (
+                          <li
+                            key={id}
+                            className={`ludo-standing ${isTurn ? 'ludo-standing-turn' : ''}`}
+                            style={
+                              {
+                                '--player-color': LUDO_COLORS[colorIndex].hex,
+                              } as React.CSSProperties
+                            }
+                          >
+                            <span
+                              className="ludo-color-dot"
+                              style={{ background: LUDO_COLORS[colorIndex].hex }}
+                            />
+                            {player?.avatar} {player?.name ?? '—'} · 🏁 {home}/4
+                            {game.winnerId === id ? ' 👑' : ''}
+                          </li>
+                        )
+                      })}
+                    </ul>
+                    <p className="game-message">{game.lastMessage}</p>
+                    {game.phase === 'playing' ? (
+                      <p className="turn-banner">
+                        {(() => {
+                          const current = players.find(
+                            (pl) => pl.id === game.currentPlayerId,
+                          )
+                          const color =
+                            LUDO_COLORS[game.playerIds.indexOf(game.currentPlayerId)]
+                          return current
+                            ? `${current.avatar} Vez de ${current.name} (${color?.name ?? ''})`
+                            : 'Aguardando jogador reconectar…'
+                        })()}
+                      </p>
+                    ) : (
+                      <div className="btn-row">
+                        <button className="btn btn-start" onClick={nextRound}>
+                          Revanche →
                         </button>
                       </div>
                     )}

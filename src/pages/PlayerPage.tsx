@@ -4,6 +4,7 @@ import {
   isBattleshipPublicState,
   type BattleshipPublicState,
 } from '../game/battleship'
+import { isLudoState, type LudoState } from '../game/ludo'
 import {
   isHangmanPublicState,
   type HangmanPublicState,
@@ -19,6 +20,7 @@ import {
 import { joinRoom } from '../lib/transport'
 import BattleshipPhone from './BattleshipPhone'
 import HangmanPhone from './HangmanPhone'
+import LudoPhone from './LudoPhone'
 import MemoryPhone from './MemoryPhone'
 import TicTacToePhone from './TicTacToePhone'
 import {
@@ -77,7 +79,7 @@ export default function PlayerPage() {
   const [status, setStatus] = useState<ConnStatus>('connecting')
   const [roomState, setRoomState] = useState<RoomState>('lobby')
   const [players, setPlayers] = useState<Player[]>([])
-  const [game, setGame] = useState<HangmanPublicState | TicTacToePublicState | MemoryPublicState | BattleshipPublicState | null>(null)
+  const [game, setGame] = useState<HangmanPublicState | TicTacToePublicState | MemoryPublicState | BattleshipPublicState | LudoState | null>(null)
   const [myId, setMyId] = useState('')
   const [formError, setFormError] = useState('')
   const sessionRef = useRef<PlayerSession | null>(null)
@@ -130,7 +132,8 @@ export default function PlayerPage() {
           isHangmanPublicState(value) ||
             isTicTacToePublicState(value) ||
             isMemoryPublicState(value) ||
-            isBattleshipPublicState(value)
+            isBattleshipPublicState(value) ||
+            isLudoState(value)
             ? value
             : null,
         )
@@ -204,6 +207,15 @@ export default function PlayerPage() {
           )}
           {status === 'online' && roomState === 'started' && game?.game === 'batalha' && (
             <BattleshipPhone
+              game={game}
+              players={players}
+              myId={myId}
+              onAction={(action) => sessionRef.current?.sendAction(action)}
+            />
+          )}
+
+          {status === 'online' && roomState === 'started' && game?.game === 'ludo' && (
+            <LudoPhone
               game={game}
               players={players}
               myId={myId}

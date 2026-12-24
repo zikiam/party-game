@@ -11,7 +11,7 @@ cada jogador é o controle** — sem instalar nada, é só escanear o QR Code.
    escolhe nome, avatar e cor, e entra. Quem não escanear pode abrir `/jogar`
    e digitar o código manualmente.
 3. Os jogadores aparecem na TV em tempo real. No lobby, o host escolhe o jogo
-   no menu (**Jogo da Forca**, **Jogo da Velha**, **Batalha Naval** ou **Jogo da Memória**) e clica em iniciar.
+   no menu (**Jogo da Forca**, **Jogo da Velha**, **Batalha Naval**, **Ludo** ou **Jogo da Memória**) e clica em iniciar.
    Na **Forca** é disputa, estilo Roda a Roda: a palavra é a mesma para
    todos, mas cada jogador tem o seu próprio boneco na TV. Acertar a letra
    mantém a vez; errar desenha uma parte no próprio boneco e passa a vez.
@@ -50,6 +50,15 @@ cada jogador é o controle** — sem instalar nada, é só escanear o QR Code.
    e "Ver Meu Mapa" (seus navios e os tiros recebidos); cada jogador só
    recebe os próprios navios. Acertar mantém a vez e afundar um navio
    inteiro gera aviso na TV; vence quem acertar as 14 partes (+100).
+   No **Ludo** (2 a 4 jogadores; os demais assistem), a TV mostra o
+   tabuleiro clássico em SVG com as 4 cores (vermelho, verde, amarelo e
+   azul), casas seguras com estrela, os 4 peões numerados de cada jogador,
+   o dado animado no centro e de quem é a vez. No celular, quem está na
+   vez toca em "Rolar Dado" e depois escolhe qual peão mover (ou "Passar
+   vez" sem jogada válida); fora da vez, mostra "Vez de [nome]" e a cor
+   atual. Peão sai da base ao tirar 6 (e tirar 6 dá turno extra), cair em
+   casa comum ocupada captura o adversário de volta para a base, casas
+   seguras protegem, e vence quem levar os 4 peões ao fim (+100).
 
 ## Rodando localmente
 
@@ -106,4 +115,5 @@ src/
   game/tictactoe.ts      lógica do Jogo da Velha
   game/memory.ts         lógica do Jogo da Memória
   game/battleship.ts     lógica da Batalha Naval
+  game/ludo.ts           lógica do Ludo
 ```

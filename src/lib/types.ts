@@ -34,6 +34,9 @@ export type GameAction =
   | { type: 'random-fleet' }
   | { type: 'clear-fleet' }
   | { type: 'confirm-fleet' }
+  | { type: 'roll-dice' }
+  | { type: 'move-pawn'; pawn: number }
+  | { type: 'pass-turn' }
 
 export interface HostEvents {
   onPlayers: (players: Player[]) => void
