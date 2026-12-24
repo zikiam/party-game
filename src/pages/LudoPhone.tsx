@@ -18,7 +18,10 @@ interface Props {
 function pawnStatus(progress: number): string {
   if (progress === -1) return 'na base'
   if (progress >= HOME_PROGRESS) return 'chegou 🏁'
-  if (progress >= 51) return 'na reta final'
+  if (progress >= 51) {
+    const remaining = HOME_PROGRESS - progress
+    return `na reta final · faltam ${remaining} exato${remaining > 1 ? 's' : ''}`
+  }
   return `na casa ${progress + 1} da trilha`
 }
 
@@ -103,7 +106,7 @@ export default function LudoPhone({ game, players, myId, onAction }: Props) {
             const label =
               progress === -1
                 ? 'Sair da base'
-                : progress + (game.dice ?? 0) >= HOME_PROGRESS
+                : progress + (game.dice ?? 0) === HOME_PROGRESS
                   ? 'Chegar ao fim 🏁'
                   : `Avançar ${game.dice ?? ''}`.trim()
             return (

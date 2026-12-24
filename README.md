@@ -58,7 +58,9 @@ cada jogador é o controle** — sem instalar nada, é só escanear o QR Code.
    vez" sem jogada válida); fora da vez, mostra "Vez de [nome]" e a cor
    atual. Peão sai da base ao tirar 6 (e tirar 6 dá turno extra), cair em
    casa comum ocupada captura o adversário de volta para a base, casas
-   seguras protegem, e vence quem levar os 4 peões ao fim (+100).
+   seguras protegem, a chegada exige o número exato no dado (tirar mais
+   do que falta não move aquele peão e, sem outro válido, passa a vez),
+   e vence quem levar os 4 peões ao fim (+100).
 
 ## Rodando localmente
 

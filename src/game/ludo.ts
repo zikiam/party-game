@@ -6,7 +6,9 @@ import type { Player } from '../lib/types'
  * 0–50 = trilha comum, 51–55 = reta final da sua cor, 56 = chegou.
  * Tirar 6 sai da base e dá turno extra; cair em casa comum ocupada
  * captura o(s) adversário(s) de volta para a base; casas seguras
- * (saídas e estrelas) protegem. Vence quem levar os 4 peões ao fim.
+ * (saídas e estrelas) protegem. A chegada exige o número exato no
+ * dado: se tirar mais do que falta, aquele peão não anda (e, sem
+ * outro peão válido, passa a vez). Vence quem levar os 4 ao fim.
  */
 
 export const LUDO_COLORS = [
@@ -88,7 +90,9 @@ export function validMoves(state: LudoState, playerId: string): number[] {
     .filter(({ progress }) => {
       if (progress >= HOME_PROGRESS) return false
       if (progress === -1) return dice === 6
-      return true
+      // Chegada só com o número exato: dado maior que o que falta
+      // não move este peão.
+      return progress + dice <= HOME_PROGRESS
     })
     .map(({ pawn }) => pawn)
 }
@@ -149,7 +153,7 @@ export function applyMove(
   const colorIndex = colorIndexOf(state, playerId)
   const player = players.find((p) => p.id === playerId)
   const from = state.pawns[playerId][pawn]
-  const to = from === -1 ? 0 : Math.min(HOME_PROGRESS, from + dice)
+  const to = from === -1 ? 0 : from + dice
 
   const pawns: Record<string, number[]> = Object.fromEntries(
     Object.entries(state.pawns).map(([id, list]) => [id, [...list]]),
