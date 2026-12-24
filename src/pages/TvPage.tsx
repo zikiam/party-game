@@ -41,6 +41,16 @@ import {
   type LudoState,
 } from '../game/ludo'
 import {
+  applyAnswerVote,
+  applyEndRound,
+  applyGuessVote,
+  applyPassTurn,
+  applyStartGuess,
+  createQuemMatch,
+  toQuemPublicState,
+  type QuemState,
+} from '../game/quem'
+import {
   applyFlip,
   createMemoryMatch,
   resolveMismatch,
@@ -92,13 +102,14 @@ const STATUS_LABEL: Record<ConnStatus, string> = {
   error: 'Erro de conexão',
 }
 
-type SelectedGame = 'forca' | 'velha' | 'memoria' | 'batalha' | 'ludo'
+type SelectedGame = 'forca' | 'velha' | 'memoria' | 'batalha' | 'ludo' | 'quem'
 type AnyGameState =
   | HangmanState
   | TicTacToeState
   | MemoryState
   | BattleshipState
   | LudoState
+  | QuemState
 
 const GAME_MENU: {
   id: SelectedGame
@@ -133,6 +144,13 @@ const GAME_MENU: {
     emoji: '🎲',
     name: 'Ludo',
     description: 'Corrida de peões para 2 a 4 jogadores',
+    minPlayers: 2,
+  },
+  {
+    id: 'quem',
+    emoji: '🤔',
+    name: 'Quem sou eu?',
+    description: 'Descubra sua palavra secreta perguntando',
     minPlayers: 2,
   },
   {
@@ -175,13 +193,21 @@ export default function TvPage() {
             ? toMemoryPublicState(next)
             : next.game === 'batalha'
               ? toBattleshipPublicState(next)
-              : next
+              : next.game === 'quem'
+                ? toQuemPublicState(next)
+                : next
         : null,
     )
     if (next?.game === 'batalha') {
       // Cada duelista recebe, numa mensagem separada, só os próprios navios.
       for (const id of next.duelists) {
         sessionRef.current?.sendGameTo(id, toBattleshipPublicState(next, id))
+      }
+    }
+    if (next?.game === 'quem') {
+      // Cada jogador recebe as palavras dos outros, nunca a própria.
+      for (const id of next.playerIds) {
+        sessionRef.current?.sendGameTo(id, toQuemPublicState(next, id))
       }
     }
   }, [])
@@ -211,7 +237,22 @@ export default function TvPage() {
                     : action.type === 'pass-turn'
                       ? applyLudoPass(current, playerId, playersRef.current)
                       : null
-                : action.type === 'fire-shot'
+                : current.game === 'quem'
+                  ? action.type === 'pass-turn'
+                    ? applyPassTurn(current, playerId, playersRef.current)
+                    : action.type === 'vote-answer'
+                      ? applyAnswerVote(current, playerId, action.vote)
+                      : action.type === 'start-guess'
+                        ? applyStartGuess(current, playerId, playersRef.current)
+                        : action.type === 'vote-guess'
+                          ? applyGuessVote(
+                              current,
+                              playerId,
+                              action.correct,
+                              playersRef.current,
+                            )
+                          : null
+                  : action.type === 'fire-shot'
                 ? applyShot(current, playerId, action.cell, playersRef.current)
                 : action.type === 'place-ship'
                   ? applyPlacement(
@@ -292,6 +333,11 @@ export default function TvPage() {
         sessionRef.current?.sendGameTo(id, toBattleshipPublicState(current, id))
       }
     }
+    if (current?.game === 'quem') {
+      for (const id of current.playerIds) {
+        sessionRef.current?.sendGameTo(id, toQuemPublicState(current, id))
+      }
+    }
     return merged
   }, [updateGame])
 
@@ -323,6 +369,8 @@ export default function TvPage() {
         (current.game === 'batalha' &&
           current.duelists.some((id) => botIds.has(id))) ||
         (current.game === 'ludo' &&
+          current.playerIds.some((id) => botIds.has(id))) ||
+        (current.game === 'quem' &&
           current.playerIds.some((id) => botIds.has(id))))
     ) {
       updateGame(null)
@@ -343,6 +391,34 @@ export default function TvPage() {
       if (!botId) return
       handleAction(botId, { type: 'random-fleet' })
       handleAction(botId, { type: 'confirm-fleet' })
+      return
+    }
+    // Quem sou eu?: bot na vez passa; fora da vez responde SIM/NÃO;
+    // na validação do chute, vota Acertou/Errou.
+    if (current.game === 'quem' && current.phase !== 'round-over') {
+      const isBot = (id: string) => botsRef.current.some((bot) => bot.id === id)
+      if (current.phase === 'guessing') {
+        const voter = current.playerIds.find(
+          (id) => id !== current.guesserId && isBot(id) && !(id in current.guessVotes),
+        )
+        if (voter) {
+          handleAction(voter, { type: 'vote-guess', correct: Math.random() > 0.5 })
+        }
+        return
+      }
+      if (isBot(current.currentPlayerId)) {
+        handleAction(current.currentPlayerId, { type: 'pass-turn' })
+        return
+      }
+      const voter = current.playerIds.find(
+        (id) => id !== current.currentPlayerId && isBot(id) && !(id in current.votes),
+      )
+      if (voter) {
+        handleAction(voter, {
+          type: 'vote-answer',
+          vote: Math.random() > 0.5 ? 'sim' : 'nao',
+        })
+      }
       return
     }
     if (current.phase !== 'playing') return
@@ -400,7 +476,7 @@ export default function TvPage() {
       // Um clique = a jogada inteira: a segunda carta vem logo depois,
       // para dar tempo de ver a primeira na TV.
       if (wasFirstCard) window.setTimeout(flipRandomCard, 700)
-    } else {
+    } else if (current.game === 'velha') {
       const empty = current.board
         .map((cell, index) => (cell ? -1 : index))
         .filter((index) => index >= 0)
@@ -502,6 +578,18 @@ export default function TvPage() {
   }
 
   const startGame = () => {
+    if (selectedGame === 'quem') {
+      const match = createQuemMatch({
+        round: 1,
+        players: playersRef.current,
+        scores: {},
+        starterId: playersRef.current[0]?.id ?? null,
+      })
+      if (!match) return
+      changeRoomState('started')
+      updateGame(match)
+      return
+    }
     if (selectedGame === 'ludo') {
       const match = createLudoMatch({
         round: 1,
@@ -586,6 +674,22 @@ export default function TvPage() {
       if (match) updateGame(match)
       return
     }
+    if (current.game === 'quem') {
+      const matchPlayers = current.playerIds
+        .map((id) => playersRef.current.find((pl) => pl.id === id))
+        .filter((pl): pl is Player => Boolean(pl))
+      const starterIndex = current.playerIds.indexOf(current.starterId)
+      const match = createQuemMatch({
+        round: current.round + 1,
+        players: matchPlayers,
+        scores: current.scores,
+        starterId:
+          current.playerIds[(starterIndex + 1) % current.playerIds.length],
+        previousCategory: current.category,
+      })
+      if (match) updateGame(match)
+      return
+    }
     if (current.game === 'ludo') {
       const matchPlayers = current.playerIds
         .map((id) => playersRef.current.find((pl) => pl.id === id))
@@ -638,6 +742,13 @@ export default function TvPage() {
         previousWord: current.word,
       }),
     )
+  }
+
+  const endQuemRound = () => {
+    const current = gameRef.current
+    if (!current || current.game !== 'quem') return
+    const next = applyEndRound(current)
+    if (next) updateGame(next)
   }
 
   const backToLobby = () => {
@@ -834,6 +945,132 @@ export default function TvPage() {
                           {players.length > 2
                             ? 'Próxima partida →'
                             : 'Revanche →'}
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                ) : game.game === 'quem' ? (
+                  <div className="tv-game-center">
+                    <p className="game-category">
+                      🤔 Quem sou eu? · Rodada {game.round} · {game.categoryEmoji}{' '}
+                      {game.category}
+                    </p>
+                    {game.phase === 'guessing' ? (
+                      <p className="turn-banner">
+                        {(() => {
+                          const guesser = players.find(
+                            (pl) => pl.id === game.guesserId,
+                          )
+                          return `🎯 ${guesser?.avatar ?? ''} ${guesser?.name ?? ''} vai chutar! Mesa, votem no celular.`
+                        })()}
+                      </p>
+                    ) : game.phase === 'playing' ? (
+                      <p className="turn-banner">
+                        {(() => {
+                          const current = players.find(
+                            (pl) => pl.id === game.currentPlayerId,
+                          )
+                          return current
+                            ? `🎤 Vez de ${current.name} fazer uma pergunta`
+                            : 'Aguardando jogador reconectar…'
+                        })()}
+                      </p>
+                    ) : (
+                      <p className="turn-banner">🎉 Revelação final!</p>
+                    )}
+
+                    <ul className="quem-tv-cards" aria-label="Jogadores">
+                      {game.playerIds.map((id) => {
+                        const player = players.find((pl) => pl.id === id)
+                        const guessed = game.guessedIds.includes(id)
+                        const revealed = guessed || game.phase === 'round-over'
+                        const isTurn =
+                          game.phase !== 'round-over' &&
+                          game.currentPlayerId === id
+                        return (
+                          <li
+                            key={id}
+                            className={`quem-tv-card ${isTurn ? 'quem-tv-card-turn' : ''} ${
+                              guessed ? 'quem-tv-card-guessed' : ''
+                            }`}
+                            style={
+                              player
+                                ? ({ '--player-color': player.color } as React.CSSProperties)
+                                : undefined
+                            }
+                          >
+                            <span className="quem-tv-avatar">{player?.avatar}</span>
+                            <span className="quem-tv-name">
+                              {player?.name ?? '—'}
+                              {isTurn ? ' 🎤' : ''}
+                            </span>
+                            <strong className="quem-tv-word">
+                              {revealed ? game.words[id] : '???'}
+                              {guessed ? ' ✅' : ''}
+                            </strong>
+                            <span className="muted">
+                              {game.scores[id] ?? 0} pt
+                              {(game.scores[id] ?? 0) === 1 ? '' : 's'}
+                            </span>
+                          </li>
+                        )
+                      })}
+                    </ul>
+
+                    {game.phase === 'playing' && (
+                      <div className="quem-votes" aria-label="Votos da mesa">
+                        {(
+                          [
+                            ['sim', '✅ SIM'],
+                            ['nao', '❌ NÃO'],
+                            ['talvez', '🤷 TALVEZ'],
+                          ] as const
+                        ).map(([vote, label]) => {
+                          const voters = Object.entries(game.votes)
+                            .filter(([, value]) => value === vote)
+                            .map(([id]) => players.find((pl) => pl.id === id))
+                          return (
+                            <div key={vote} className={`quem-vote-box quem-vote-${vote}`}>
+                              <strong>
+                                {label} · {voters.length}
+                              </strong>
+                              <span>
+                                {voters.map((voter) => voter?.avatar).join(' ')}
+                              </span>
+                            </div>
+                          )
+                        })}
+                      </div>
+                    )}
+
+                    {game.phase === 'guessing' && (
+                      <div className="quem-votes" aria-label="Validação do chute">
+                        <div className="quem-vote-box quem-vote-sim">
+                          <strong>
+                            ✅ Acertou ·{' '}
+                            {Object.values(game.guessVotes).filter(Boolean).length}
+                          </strong>
+                        </div>
+                        <div className="quem-vote-box quem-vote-nao">
+                          <strong>
+                            ❌ Errou ·{' '}
+                            {Object.values(game.guessVotes).filter((v) => !v).length}
+                          </strong>
+                        </div>
+                      </div>
+                    )}
+
+                    <p className="game-message">{game.lastMessage}</p>
+                    {game.phase === 'round-over' ? (
+                      <div className="btn-row">
+                        <button className="btn btn-start" onClick={nextRound}>
+                          Nova rodada →
+                        </button>
+                      </div>
+                    ) : (
+                      <div className="btn-row">
+                        <button className="btn btn-ghost" onClick={endQuemRound}>
+                          🏁 Encerrar Rodada
                         </button>
                       </div>
                     )}
@@ -1176,6 +1413,21 @@ export default function TvPage() {
         bots={bots}
         botTurnName={(() => {
           if (!game) return null
+          if (game.game === 'quem' && game.phase !== 'round-over') {
+            const isBot = (id: string) => bots.some((bot) => bot.id === id)
+            const actor =
+              game.phase === 'guessing'
+                ? game.playerIds.find(
+                    (id) => id !== game.guesserId && isBot(id) && !(id in game.guessVotes),
+                  )
+                : isBot(game.currentPlayerId)
+                  ? game.currentPlayerId
+                  : game.playerIds.find(
+                      (id) =>
+                        id !== game.currentPlayerId && isBot(id) && !(id in game.votes),
+                    )
+            return bots.find((bot) => bot.id === actor)?.name ?? null
+          }
           if (game.game === 'batalha' && game.phase === 'placing') {
             const waiting = game.duelists.find(
               (id) => !game.ready[id] && bots.some((bot) => bot.id === id),

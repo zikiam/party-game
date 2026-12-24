@@ -11,7 +11,7 @@ cada jogador é o controle** — sem instalar nada, é só escanear o QR Code.
    escolhe nome, avatar e cor, e entra. Quem não escanear pode abrir `/jogar`
    e digitar o código manualmente.
 3. Os jogadores aparecem na TV em tempo real. No lobby, o host escolhe o jogo
-   no menu (**Jogo da Forca**, **Jogo da Velha**, **Batalha Naval**, **Ludo** ou **Jogo da Memória**) e clica em iniciar.
+   no menu (**Jogo da Forca**, **Jogo da Velha**, **Batalha Naval**, **Ludo**, **Quem sou eu?** ou **Jogo da Memória**) e clica em iniciar.
    Na **Forca** é disputa, estilo Roda a Roda: a palavra é a mesma para
    todos, mas cada jogador tem o seu próprio boneco na TV. Acertar a letra
    mantém a vez; errar desenha uma parte no próprio boneco e passa a vez.
@@ -61,6 +61,17 @@ cada jogador é o controle** — sem instalar nada, é só escanear o QR Code.
    seguras protegem, a chegada exige o número exato no dado (tirar mais
    do que falta não move aquele peão e, sem outro válido, passa a vez),
    e vence quem levar os 4 peões ao fim (+100).
+   No **Quem sou eu?** (2 ou mais jogadores), cada rodada sorteia uma
+   categoria (Animais, Profissões, Famosos e Personagens, Objetos ou
+   Comidas — banco fixo de 75 palavras) e uma palavra secreta diferente
+   para cada jogador. A TV nunca mostra as palavras secretas: só os
+   cards com placar, a categoria, de quem é a vez de perguntar e os
+   votos rápidos da mesa (Sim/Não/Talvez). No celular, cada um vê as
+   palavras de todos os outros e "??? (Sua palavra secreta)" no próprio
+   nome; quem está na vez pergunta em voz alta e pode passar a vez ou
+   chutar — no chute, a mesa vota "Acertou"/"Errou" e a maioria decide
+   (+1 ponto, palavra revelada na TV e sai da fila). Termina quando
+   todos acertam ou o host encerra a rodada, com revelação final.
 
 ## Rodando localmente
 
@@ -118,4 +129,5 @@ src/
   game/memory.ts         lógica do Jogo da Memória
   game/battleship.ts     lógica da Batalha Naval
   game/ludo.ts           lógica do Ludo
+  game/quem.ts           lógica do Quem sou eu? (75 palavras)
 ```

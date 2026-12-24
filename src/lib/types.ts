@@ -37,6 +37,9 @@ export type GameAction =
   | { type: 'roll-dice' }
   | { type: 'move-pawn'; pawn: number }
   | { type: 'pass-turn' }
+  | { type: 'vote-answer'; vote: 'sim' | 'nao' | 'talvez' }
+  | { type: 'start-guess' }
+  | { type: 'vote-guess'; correct: boolean }
 
 export interface HostEvents {
   onPlayers: (players: Player[]) => void

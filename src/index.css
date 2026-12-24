@@ -1719,3 +1719,126 @@ button.bs-cell:disabled {
     opacity: 0;
   }
 }
+
+/* ---------- quem sou eu ---------- */
+.quem-tv-cards {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.8rem;
+  margin: 0.8rem 0;
+  padding: 0;
+}
+
+.quem-tv-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.15rem;
+  min-width: 8.5rem;
+  padding: 0.9rem 1rem;
+  border-radius: 20px;
+  background: var(--card);
+  border: 2px solid var(--card-border);
+  border-top: 5px solid var(--player-color, var(--accent));
+  transition: transform 0.2s ease, border-color 0.2s ease;
+}
+
+.quem-tv-card-turn {
+  border-color: var(--accent);
+  transform: scale(1.07);
+  box-shadow: 0 14px 36px rgba(255, 179, 64, 0.28);
+}
+
+.quem-tv-card-guessed {
+  opacity: 0.85;
+  border-top-color: #6bcb77;
+}
+
+.quem-tv-avatar {
+  font-size: 2rem;
+}
+
+.quem-tv-name {
+  font-weight: 800;
+}
+
+.quem-tv-word {
+  font-size: 1.25rem;
+  letter-spacing: 0.04em;
+}
+
+.quem-votes {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 0.7rem;
+  margin: 0.4rem 0;
+}
+
+.quem-vote-box {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.2rem;
+  min-width: 8rem;
+  padding: 0.7rem 1rem;
+  border-radius: 16px;
+  background: var(--card);
+  border: 2px solid var(--card-border);
+  font-size: 1.05rem;
+}
+
+.quem-vote-sim { border-bottom: 5px solid #6bcb77; }
+.quem-vote-nao { border-bottom: 5px solid #e5484d; }
+.quem-vote-talvez { border-bottom: 5px solid #f5b301; }
+
+.quem-list {
+  list-style: none;
+  display: grid;
+  gap: 0.5rem;
+  width: min(440px, 100%);
+  margin: 0.6rem auto;
+  padding: 0;
+  text-align: left;
+}
+
+.quem-entry {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.8rem;
+  padding: 0.65rem 0.9rem;
+  border-radius: 14px;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid var(--card-border);
+  border-left: 5px solid var(--player-color, var(--accent));
+}
+
+.quem-entry-turn {
+  border-color: var(--accent);
+  background: rgba(255, 179, 64, 0.14);
+}
+
+.quem-entry-guessed {
+  opacity: 0.8;
+}
+
+.quem-vote-row .quem-vote {
+  font-size: 1.1rem;
+  font-weight: 800;
+  padding: 0.9rem 1.4rem;
+  border-radius: 16px;
+  color: #2a0e2e;
+}
+
+.quem-vote-row .quem-vote-sim { background: #6bcb77; }
+.quem-vote-row .quem-vote-nao { background: #ff8a8e; }
+.quem-vote-row .quem-vote-talvez { background: #ffd93d; }
+
+.quem-vote-row .quem-vote-active {
+  outline: 3px solid #ffffff;
+  outline-offset: 2px;
+  transform: scale(1.08);
+}

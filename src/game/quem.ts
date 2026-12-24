@@ -1,0 +1,328 @@
+import type { Player } from '../lib/types'
+
+/**
+ * Quem sou eu? Cada jogador recebe uma palavra secreta da categoria da
+ * rodada; todos veem a palavra dos outros no celular, menos a própria.
+ * Na vez, o jogador faz uma pergunta de sim/não em voz alta e a mesa
+ * vota SIM / NÃO / TALVEZ. Ao chutar, a mesa valida com Acertou/Errou:
+ * maioria de "Acertou" vale 1 ponto, revela a palavra e tira o jogador
+ * da fila. A TV nunca mostra palavras ainda secretas.
+ */
+
+export const QUEM_CATEGORIES: { name: string; emoji: string; words: string[] }[] = [
+  {
+    name: 'Animais',
+    emoji: '🦁',
+    words: [
+      'Elefante', 'Girafa', 'Pinguim', 'Tubarão', 'Borboleta',
+      'Cavalo', 'Macaco', 'Coruja', 'Jacaré', 'Golfinho',
+      'Panda', 'Canguru', 'Aranha', 'Papagaio', 'Tartaruga',
+    ],
+  },
+  {
+    name: 'Profissões',
+    emoji: '👩‍🚀',
+    words: [
+      'Astronauta', 'Bombeiro', 'Professor', 'Médico', 'Padeiro',
+      'Policial', 'Cantor', 'Jogador de futebol', 'Chef de cozinha', 'Piloto',
+      'Dentista', 'Mecânico', 'Jornalista', 'Palhaço', 'Veterinário',
+    ],
+  },
+  {
+    name: 'Famosos e Personagens',
+    emoji: '🎭',
+    words: [
+      'Papai Noel', 'Batman', 'Homem-Aranha', 'Cinderela', 'Shrek',
+      'Mickey Mouse', 'Bob Esponja', 'Pikachu', 'Harry Potter', 'Mulher-Maravilha',
+      'Saci-Pererê', 'Curupira', 'Mônica', 'Cebolinha', 'Chaves',
+    ],
+  },
+  {
+    name: 'Objetos',
+    emoji: '🎸',
+    words: [
+      'Violão', 'Guarda-chuva', 'Bicicleta', 'Geladeira', 'Relógio',
+      'Óculos de sol', 'Mochila', 'Cadeira', 'Telefone', 'Espelho',
+      'Chave', 'Lanterna', 'Tesoura', 'Bola de futebol', 'Computador',
+    ],
+  },
+  {
+    name: 'Comidas',
+    emoji: '🍕',
+    words: [
+      'Pizza', 'Brigadeiro', 'Feijoada', 'Sorvete', 'Pão de queijo',
+      'Banana', 'Chocolate', 'Pipoca', 'Coxinha', 'Açaí',
+      'Bolo de cenoura', 'Melancia', 'Hambúrguer', 'Queijo', 'Manga',
+    ],
+  },
+]
+
+export type AnswerVote = 'sim' | 'nao' | 'talvez'
+
+export interface QuemState {
+  game: 'quem'
+  round: number
+  phase: 'playing' | 'guessing' | 'round-over'
+  category: string
+  categoryEmoji: string
+  playerIds: string[]
+  /** Palavra secreta de cada jogador — nunca vai para a TV nem para o dono. */
+  words: Record<string, string>
+  currentPlayerId: string
+  starterId: string
+  /** Quem já acertou e saiu da fila de palpites. */
+  guessedIds: string[]
+  /** Votos rápidos da mesa para a pergunta atual. */
+  votes: Record<string, AnswerVote>
+  /** Quem está chutando agora (fase guessing). */
+  guesserId: string | null
+  /** Validação da mesa do chute: true = acertou. */
+  guessVotes: Record<string, boolean>
+  scores: Record<string, number>
+  winnerId: string | null
+  lastMessage: string
+}
+
+export interface QuemPublicState {
+  game: 'quem'
+  round: number
+  phase: 'playing' | 'guessing' | 'round-over'
+  category: string
+  categoryEmoji: string
+  playerIds: string[]
+  /** Palavra de cada um; null quando é a do próprio dono e ainda secreta. */
+  entries: { id: string; word: string | null; guessed: boolean }[]
+  currentPlayerId: string
+  guessedIds: string[]
+  votes: Record<string, AnswerVote>
+  guesserId: string | null
+  guessVotes: Record<string, boolean>
+  scores: Record<string, number>
+  winnerId: string | null
+  lastMessage: string
+}
+
+function shuffle<T>(list: T[]): T[] {
+  const copy = [...list]
+  for (let i = copy.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1))
+    ;[copy[i], copy[j]] = [copy[j], copy[i]]
+  }
+  return copy
+}
+
+export function createQuemMatch(options: {
+  round: number
+  players: Player[]
+  scores: Record<string, number>
+  starterId: string | null
+  previousCategory?: string | null
+}): QuemState | null {
+  const players = options.players
+  if (players.length < 2) return null
+  const categories = QUEM_CATEGORIES.filter(
+    (category) => category.name !== options.previousCategory,
+  )
+  const category = categories[Math.floor(Math.random() * categories.length)]
+  const deck = shuffle(category.words)
+  const words = Object.fromEntries(
+    players.map((player, index) => [player.id, deck[index % deck.length]]),
+  )
+  const starter =
+    players.find((p) => p.id === options.starterId) ?? players[0]
+  return {
+    game: 'quem',
+    round: options.round,
+    phase: 'playing',
+    category: category.name,
+    categoryEmoji: category.emoji,
+    playerIds: players.map((p) => p.id),
+    words,
+    currentPlayerId: starter.id,
+    starterId: starter.id,
+    guessedIds: [],
+    votes: {},
+    guesserId: null,
+    guessVotes: {},
+    scores: { ...options.scores },
+    winnerId: null,
+    lastMessage: `Rodada ${options.round}! ${category.emoji} Categoria: ${category.name}. Vez de ${starter.name} perguntar.`,
+  }
+}
+
+export function toQuemPublicState(
+  state: QuemState,
+  viewerId?: string,
+): QuemPublicState {
+  const over = state.phase === 'round-over'
+  return {
+    game: 'quem',
+    round: state.round,
+    phase: state.phase,
+    category: state.category,
+    categoryEmoji: state.categoryEmoji,
+    playerIds: state.playerIds,
+    entries: state.playerIds.map((id) => ({
+      id,
+      word:
+        over || state.guessedIds.includes(id) || (viewerId && viewerId !== id)
+          ? state.words[id]
+          : null,
+      guessed: state.guessedIds.includes(id),
+    })),
+    currentPlayerId: state.currentPlayerId,
+    guessedIds: state.guessedIds,
+    votes: state.votes,
+    guesserId: state.guesserId,
+    guessVotes: state.guessVotes,
+    scores: state.scores,
+    winnerId: state.winnerId,
+    lastMessage: state.lastMessage,
+  }
+}
+
+function nextActiveId(state: QuemState, fromId: string, guessedIds: string[]): string {
+  const order = state.playerIds
+  const start = order.indexOf(fromId)
+  for (let step = 1; step <= order.length; step++) {
+    const candidate = order[(start + step) % order.length]
+    if (!guessedIds.includes(candidate)) return candidate
+  }
+  return fromId
+}
+
+export function applyPassTurn(
+  state: QuemState,
+  playerId: string,
+  players: Player[],
+): QuemState | null {
+  if (state.phase !== 'playing' || state.currentPlayerId !== playerId) return null
+  const nextId = nextActiveId(state, playerId, state.guessedIds)
+  const next = players.find((p) => p.id === nextId)
+  return {
+    ...state,
+    currentPlayerId: nextId,
+    votes: {},
+    lastMessage: `Vez de ${next?.name ?? ''} fazer uma pergunta.`,
+  }
+}
+
+export function applyAnswerVote(
+  state: QuemState,
+  playerId: string,
+  vote: AnswerVote,
+): QuemState | null {
+  if (state.phase !== 'playing') return null
+  if (!state.playerIds.includes(playerId)) return null
+  if (playerId === state.currentPlayerId) return null
+  return { ...state, votes: { ...state.votes, [playerId]: vote } }
+}
+
+export function applyStartGuess(
+  state: QuemState,
+  playerId: string,
+  players: Player[],
+): QuemState | null {
+  if (state.phase !== 'playing' || state.currentPlayerId !== playerId) return null
+  const player = players.find((p) => p.id === playerId)
+  return {
+    ...state,
+    phase: 'guessing',
+    guesserId: playerId,
+    guessVotes: {},
+    lastMessage: `🎯 ${player?.name ?? 'Jogador'} vai chutar! Mesa, ele acertou?`,
+  }
+}
+
+export function applyGuessVote(
+  state: QuemState,
+  playerId: string,
+  correct: boolean,
+  players: Player[],
+): QuemState | null {
+  if (state.phase !== 'guessing' || !state.guesserId) return null
+  if (!state.playerIds.includes(playerId) || playerId === state.guesserId) {
+    return null
+  }
+  const guessVotes = { ...state.guessVotes, [playerId]: correct }
+  const eligible = state.playerIds.length - 1
+  const correctVotes = Object.values(guessVotes).filter(Boolean).length
+  const wrongVotes = Object.values(guessVotes).length - correctVotes
+  const guesser = players.find((p) => p.id === state.guesserId)
+  const word = state.words[state.guesserId]
+
+  const decided =
+    correctVotes > eligible / 2
+      ? true
+      : wrongVotes > eligible / 2 ||
+          (Object.keys(guessVotes).length === eligible && correctVotes <= eligible / 2)
+        ? false
+        : null
+  if (decided === null) return { ...state, guessVotes }
+
+  if (!decided) {
+    const nextId = nextActiveId(state, state.guesserId, state.guessedIds)
+    const next = players.find((p) => p.id === nextId)
+    return {
+      ...state,
+      phase: 'playing',
+      guesserId: null,
+      guessVotes: {},
+      votes: {},
+      currentPlayerId: nextId,
+      lastMessage: `❌ A mesa decidiu: ${guesser?.name ?? 'jogador'} errou o chute. Vez de ${next?.name ?? ''} perguntar.`,
+    }
+  }
+
+  const guessedIds = [...state.guessedIds, state.guesserId]
+  const scores = {
+    ...state.scores,
+    [state.guesserId]: (state.scores[state.guesserId] ?? 0) + 1,
+  }
+  if (guessedIds.length === state.playerIds.length) {
+    const best = Math.max(...state.playerIds.map((id) => scores[id] ?? 0))
+    const winners = state.playerIds.filter((id) => (scores[id] ?? 0) === best)
+    return {
+      ...state,
+      phase: 'round-over',
+      guesserId: null,
+      guessVotes: {},
+      votes: {},
+      guessedIds,
+      scores,
+      winnerId: winners.length === 1 ? winners[0] : null,
+      lastMessage: `🎉 ${guesser?.name ?? 'Jogador'} era ${word} e acertou! Todos descobriram quem são!`,
+    }
+  }
+  const nextId = nextActiveId(state, state.guesserId, guessedIds)
+  const next = players.find((p) => p.id === nextId)
+  return {
+    ...state,
+    phase: 'playing',
+    guesserId: null,
+    guessVotes: {},
+    votes: {},
+    guessedIds,
+    scores,
+    currentPlayerId: nextId,
+    lastMessage: `✅ ${guesser?.name ?? 'Jogador'} era ${word} e acertou! +1 ponto. Vez de ${next?.name ?? ''} perguntar.`,
+  }
+}
+
+export function applyEndRound(state: QuemState): QuemState | null {
+  if (state.phase === 'round-over') return null
+  return {
+    ...state,
+    phase: 'round-over',
+    guesserId: null,
+    lastMessage: '🏁 Rodada encerrada pelo host! Revelando todas as palavras…',
+  }
+}
+
+export function isQuemPublicState(value: unknown): value is QuemPublicState {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    (value as { game?: unknown }).game === 'quem'
+  )
+}
