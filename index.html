@@ -11,19 +11,8 @@
     <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@400;500;600;700&display=swap" rel="stylesheet" />
     <title>Party Game</title>
   </head>
-  <body style="background:#1b1035;margin:0">
-    <div id="root"><p style="color:#fff7ed;font-family:sans-serif;text-align:center;padding-top:40vh;font-size:24px">🎉 Carregando o Party Game…</p></div>
-    <script>
-      window.onerror = function (message) {
-        var el = document.getElementById('root');
-        if (el && el.textContent.indexOf('Carregando') !== -1) {
-          el.innerHTML =
-            '<p style="color:#ffb340;font-family:sans-serif;text-align:center;padding:35vh 24px 0;font-size:20px">Ops, o navegador da TV tropeçou: ' +
-            message +
-            '</p>';
-        }
-      };
-    </script>
+  <body>
+    <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
