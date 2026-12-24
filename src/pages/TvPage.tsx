@@ -3,6 +3,7 @@ import { QRCodeSVG } from 'qrcode.react'
 import BattleshipBoard from '../components/BattleshipBoard'
 import Confetti from '../components/Confetti'
 import Dice from '../components/Dice'
+import UnoCard from '../components/UnoCard'
 import HangmanFigure from '../components/HangmanFigure'
 import LudoBoard from '../components/LudoBoard'
 import Scoreboard from '../components/Scoreboard'
@@ -40,6 +41,17 @@ import {
   LUDO_COLORS,
   type LudoState,
 } from '../game/ludo'
+import {
+  applyUnoDraw,
+  applyUnoPass,
+  applyUnoPlay,
+  colorName as unoColorName,
+  createUnoMatch,
+  playableCards as unoPlayableCards,
+  toUnoPublicState,
+  UNO_COLORS,
+  type UnoState,
+} from '../game/uno'
 import {
   applyAnswerVote,
   applyEndRound,
@@ -102,7 +114,7 @@ const STATUS_LABEL: Record<ConnStatus, string> = {
   error: 'Erro de conexão',
 }
 
-type SelectedGame = 'forca' | 'velha' | 'memoria' | 'batalha' | 'ludo' | 'quem'
+type SelectedGame = 'forca' | 'velha' | 'memoria' | 'batalha' | 'ludo' | 'quem' | 'uno'
 type AnyGameState =
   | HangmanState
   | TicTacToeState
@@ -110,6 +122,7 @@ type AnyGameState =
   | BattleshipState
   | LudoState
   | QuemState
+  | UnoState
 
 const GAME_MENU: {
   id: SelectedGame
@@ -154,6 +167,13 @@ const GAME_MENU: {
     minPlayers: 2,
   },
   {
+    id: 'uno',
+    emoji: '🃏',
+    name: 'Uno',
+    description: 'Zere a mão primeiro, com acúmulo e troca de mãos',
+    minPlayers: 2,
+  },
+  {
     id: 'memoria',
     emoji: '🃏',
     name: 'Jogo da Memória',
@@ -195,7 +215,9 @@ export default function TvPage() {
               ? toBattleshipPublicState(next)
               : next.game === 'quem'
                 ? toQuemPublicState(next)
-                : next
+                : next.game === 'uno'
+                  ? toUnoPublicState(next)
+                  : next
         : null,
     )
     if (next?.game === 'batalha') {
@@ -208,6 +230,12 @@ export default function TvPage() {
       // Cada jogador recebe as palavras dos outros, nunca a própria.
       for (const id of next.playerIds) {
         sessionRef.current?.sendGameTo(id, toQuemPublicState(next, id))
+      }
+    }
+    if (next?.game === 'uno') {
+      // Cada jogador recebe só a própria mão.
+      for (const id of next.playerIds) {
+        sessionRef.current?.sendGameTo(id, toUnoPublicState(next, id))
       }
     }
   }, [])
@@ -237,7 +265,22 @@ export default function TvPage() {
                     : action.type === 'pass-turn'
                       ? applyLudoPass(current, playerId, playersRef.current)
                       : null
-                : current.game === 'quem'
+                : current.game === 'uno'
+                  ? action.type === 'play-card'
+                    ? applyUnoPlay(
+                        current,
+                        playerId,
+                        action.cardId,
+                        playersRef.current,
+                        action.chosenColor,
+                        action.swapTargetId,
+                      )
+                    : action.type === 'draw-card'
+                      ? applyUnoDraw(current, playerId, playersRef.current)
+                      : action.type === 'pass-turn'
+                        ? applyUnoPass(current, playerId, playersRef.current)
+                        : null
+                  : current.game === 'quem'
                   ? action.type === 'pass-turn'
                     ? applyPassTurn(current, playerId, playersRef.current)
                     : action.type === 'vote-answer'
@@ -338,6 +381,11 @@ export default function TvPage() {
         sessionRef.current?.sendGameTo(id, toQuemPublicState(current, id))
       }
     }
+    if (current?.game === 'uno') {
+      for (const id of current.playerIds) {
+        sessionRef.current?.sendGameTo(id, toUnoPublicState(current, id))
+      }
+    }
     return merged
   }, [updateGame])
 
@@ -371,6 +419,8 @@ export default function TvPage() {
         (current.game === 'ludo' &&
           current.playerIds.some((id) => botIds.has(id))) ||
         (current.game === 'quem' &&
+          current.playerIds.some((id) => botIds.has(id))) ||
+        (current.game === 'uno' &&
           current.playerIds.some((id) => botIds.has(id))))
     ) {
       updateGame(null)
@@ -427,7 +477,28 @@ export default function TvPage() {
     const botId = current.currentPlayerId
     if (!botId || !botsRef.current.some((bot) => bot.id === botId)) return
 
-    if (current.game === 'forca') {
+    if (current.game === 'uno') {
+      const playable = unoPlayableCards(current, botId)
+      if (playable.length === 0) {
+        handleAction(botId, { type: 'draw-card' })
+        return
+      }
+      const card = playable[Math.floor(Math.random() * playable.length)]
+      const colors = UNO_COLORS.map((c) => c.id)
+      const targets = current.playerIds.filter((id) => id !== botId)
+      handleAction(botId, {
+        type: 'play-card',
+        cardId: card.id,
+        chosenColor:
+          card.color === 'wild'
+            ? colors[Math.floor(Math.random() * colors.length)]
+            : undefined,
+        swapTargetId:
+          card.kind === 'swap' && targets.length > 0
+            ? targets[Math.floor(Math.random() * targets.length)]
+            : undefined,
+      })
+    } else if (current.game === 'forca') {
       const untried = BOT_LETTER_ORDER.filter(
         (letter) => !current.usedLetters.includes(letter),
       )
@@ -580,6 +651,18 @@ export default function TvPage() {
   }
 
   const startGame = () => {
+    if (selectedGame === 'uno') {
+      const match = createUnoMatch({
+        round: 1,
+        players: playersRef.current,
+        scores: {},
+        starterId: playersRef.current[0]?.id ?? null,
+      })
+      if (!match) return
+      changeRoomState('started')
+      updateGame(match)
+      return
+    }
     if (selectedGame === 'quem') {
       const match = createQuemMatch({
         round: 1,
@@ -672,6 +755,21 @@ export default function TvPage() {
         scores: current.scores,
         starterId,
         queue,
+      })
+      if (match) updateGame(match)
+      return
+    }
+    if (current.game === 'uno') {
+      const matchPlayers = current.playerIds
+        .map((id) => playersRef.current.find((pl) => pl.id === id))
+        .filter((pl): pl is Player => Boolean(pl))
+      const starterIndex = current.playerIds.indexOf(current.starterId)
+      const match = createUnoMatch({
+        round: current.round + 1,
+        players: matchPlayers,
+        scores: current.scores,
+        starterId:
+          current.playerIds[(starterIndex + 1) % current.playerIds.length],
       })
       if (match) updateGame(match)
       return
@@ -869,7 +967,12 @@ export default function TvPage() {
                         : `O ${option.name} precisa de ${option.minPlayers} jogadores — falta ${missing}.`}
                     </p>
                   )}
-                  {selectedGame === 'ludo' && players.length > 4 && (
+                  {selectedGame === 'uno' && players.length > 6 && (
+                <p className="muted">
+                  👀 Os 6 primeiros jogam; os demais assistem pelo celular.
+                </p>
+              )}
+              {selectedGame === 'ludo' && players.length > 4 && (
                     <p className="muted center">
                       Os 4 primeiros jogam; os demais assistem.
                     </p>
@@ -947,6 +1050,113 @@ export default function TvPage() {
                           {players.length > 2
                             ? 'Próxima partida →'
                             : 'Revanche →'}
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                ) : game.game === 'uno' ? (
+                  <div className="tv-game-center">
+                    <p className="game-category">🃏 Uno · Rodada {game.round}</p>
+                    {game.phase === 'playing' ? (
+                      <p className="turn-banner">
+                        {(() => {
+                          const current = players.find(
+                            (pl) => pl.id === game.currentPlayerId,
+                          )
+                          return current
+                            ? `${current.avatar} Vez de ${current.name}`
+                            : 'Aguardando jogador reconectar…'
+                        })()}
+                      </p>
+                    ) : (
+                      <p className="turn-banner">🏆 Pódio da rodada</p>
+                    )}
+
+                    <div className="uno-table">
+                      <div className="uno-table-main">
+                        <div className="uno-pile">
+                          <div className="uno-deck-back">
+                            <span>UNO</span>
+                          </div>
+                          <span className="muted">
+                            Comprar · {game.deck.length} cartas
+                          </span>
+                        </div>
+                        <div className="uno-pile">
+                          <UnoCard
+                            card={game.discard[game.discard.length - 1]}
+                            size="large"
+                          />
+                          <span className="muted">Descarte</span>
+                        </div>
+                        <div className="uno-table-info">
+                          <span
+                            className={`uno-active-chip uno-active-${game.activeColor}`}
+                          >
+                            Cor ativa: {unoColorName(game.activeColor)}
+                          </span>
+                          <span className="uno-direction">
+                            {game.direction === 1
+                              ? '↻ Sentido horário'
+                              : '↺ Sentido anti-horário'}
+                          </span>
+                          {game.pendingDraw > 0 && (
+                            <span className="uno-pending-chip">
+                              ⚠️ Acumulado: comprar {game.pendingDraw}
+                            </span>
+                          )}
+                        </div>
+                      </div>
+
+                      <aside className="uno-side-panel" aria-label="Cartas de cada jogador">
+                        {[...game.playerIds]
+                          .sort(
+                            (a, b) =>
+                              (game.hands[a]?.length ?? 0) -
+                              (game.hands[b]?.length ?? 0),
+                          )
+                          .map((id, index) => {
+                            const player = players.find((pl) => pl.id === id)
+                            const count = game.hands[id]?.length ?? 0
+                            const isTurn =
+                              game.phase === 'playing' &&
+                              game.currentPlayerId === id
+                            return (
+                              <div
+                                key={id}
+                                className={`uno-side-row ${isTurn ? 'uno-side-row-turn' : ''}`}
+                                style={
+                                  player
+                                    ? ({ '--player-color': player.color } as React.CSSProperties)
+                                    : undefined
+                                }
+                              >
+                                <span>
+                                  {game.phase === 'round-over'
+                                    ? `${index + 1}º `
+                                    : ''}
+                                  {player?.avatar} {player?.name ?? '—'}
+                                  {isTurn ? ' 🎯' : ''}
+                                  {game.winnerId === id ? ' 🏆' : ''}
+                                </span>
+                                <strong>
+                                  🃏 {count}
+                                  {count === 1 ? ' ⚠️ UNO!' : ''}
+                                </strong>
+                                <span className="muted">
+                                  {game.scores[id] ?? 0} pts
+                                </span>
+                              </div>
+                            )
+                          })}
+                      </aside>
+                    </div>
+
+                    <p className="game-message">{game.lastMessage}</p>
+                    {game.phase === 'round-over' && (
+                      <div className="btn-row">
+                        <button className="btn btn-start" onClick={nextRound}>
+                          Nova rodada →
                         </button>
                       </div>
                     )}

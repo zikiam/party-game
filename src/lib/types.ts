@@ -40,6 +40,13 @@ export type GameAction =
   | { type: 'vote-answer'; vote: 'sim' | 'nao' | 'talvez' }
   | { type: 'start-guess' }
   | { type: 'vote-guess'; correct: boolean }
+  | {
+      type: 'play-card'
+      cardId: string
+      chosenColor?: 'red' | 'blue' | 'green' | 'yellow'
+      swapTargetId?: string
+    }
+  | { type: 'draw-card' }
 
 export interface HostEvents {
   onPlayers: (players: Player[]) => void

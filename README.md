@@ -11,7 +11,7 @@ cada jogador é o controle** — sem instalar nada, é só escanear o QR Code.
    escolhe nome, avatar e cor, e entra. Quem não escanear pode abrir `/jogar`
    e digitar o código manualmente.
 3. Os jogadores aparecem na TV em tempo real. No lobby, o host escolhe o jogo
-   no menu (**Jogo da Forca**, **Jogo da Velha**, **Batalha Naval**, **Ludo**, **Quem sou eu?** ou **Jogo da Memória**) e clica em iniciar.
+   no menu (**Jogo da Forca**, **Jogo da Velha**, **Batalha Naval**, **Ludo**, **Quem sou eu?**, **Uno** ou **Jogo da Memória**) e clica em iniciar.
    Na **Forca** é disputa, estilo Roda a Roda: a palavra é a mesma para
    todos, mas cada jogador tem o seu próprio boneco na TV. Acertar a letra
    mantém a vez; errar desenha uma parte no próprio boneco e passa a vez.
@@ -72,6 +72,17 @@ cada jogador é o controle** — sem instalar nada, é só escanear o QR Code.
    chutar — no chute, a mesa vota "Acertou"/"Errou" e a maioria decide
    (+1 ponto, palavra revelada na TV e sai da fila). Termina quando
    todos acertam ou o host encerra a rodada, com revelação final.
+   No **Uno** (2 a 6 jogadores, demais assistem), baralho clássico de
+   108 cartas + 2 cartas Trocar as Mãos, 7 cartas por jogador. A TV
+   mostra a pilha de compra com a quantidade, o descarte, a cor ativa
+   em destaque, o sentido (horário/anti-horário), a vez e o painel com
+   quantas cartas cada um tem (sem revelar o conteúdo). O celular
+   prioriza paisagem e mostra só a própria mão, com Comprar compacto
+   quando necessário e seletor de cor ao jogar coringa/+4/Trocar as
+   Mãos (na troca, depois escolhe o jogador alvo). +2/+4 acumulam: o
+   próximo pode empilhar outro +2/+4, mas um +2 só acumula sobre um +4
+   se a cor ativa for a cor do +2; quem não acumula compra o total e
+   perde a vez. Quem zerar a mão vence (+100) e a TV mostra o pódio.
 
 ## Rodando localmente
 
@@ -130,4 +141,5 @@ src/
   game/battleship.ts     lógica da Batalha Naval
   game/ludo.ts           lógica do Ludo
   game/quem.ts           lógica do Quem sou eu? (75 palavras)
+  game/uno.ts            lógica do Uno (110 cartas, acúmulo, troca de mãos)
 ```

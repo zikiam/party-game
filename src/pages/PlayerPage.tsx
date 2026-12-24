@@ -6,6 +6,7 @@ import {
 } from '../game/battleship'
 import { isLudoState, type LudoState } from '../game/ludo'
 import { isQuemPublicState, type QuemPublicState } from '../game/quem'
+import { isUnoPublicState, type UnoPublicState } from '../game/uno'
 import {
   isHangmanPublicState,
   type HangmanPublicState,
@@ -23,6 +24,7 @@ import BattleshipPhone from './BattleshipPhone'
 import HangmanPhone from './HangmanPhone'
 import LudoPhone from './LudoPhone'
 import QuemPhone from './QuemPhone'
+import UnoPhone from './UnoPhone'
 import MemoryPhone from './MemoryPhone'
 import TicTacToePhone from './TicTacToePhone'
 import {
@@ -81,7 +83,7 @@ export default function PlayerPage() {
   const [status, setStatus] = useState<ConnStatus>('connecting')
   const [roomState, setRoomState] = useState<RoomState>('lobby')
   const [players, setPlayers] = useState<Player[]>([])
-  const [game, setGame] = useState<HangmanPublicState | TicTacToePublicState | MemoryPublicState | BattleshipPublicState | LudoState | QuemPublicState | null>(null)
+  const [game, setGame] = useState<HangmanPublicState | TicTacToePublicState | MemoryPublicState | BattleshipPublicState | LudoState | QuemPublicState | UnoPublicState | null>(null)
   const [myId, setMyId] = useState('')
   const [formError, setFormError] = useState('')
   const sessionRef = useRef<PlayerSession | null>(null)
@@ -136,7 +138,8 @@ export default function PlayerPage() {
             isMemoryPublicState(value) ||
             isBattleshipPublicState(value) ||
             isLudoState(value) ||
-            isQuemPublicState(value)
+            isQuemPublicState(value) ||
+            isUnoPublicState(value)
             ? value
             : null,
         )
@@ -228,6 +231,15 @@ export default function PlayerPage() {
 
           {status === 'online' && roomState === 'started' && game?.game === 'quem' && (
             <QuemPhone
+              game={game}
+              players={players}
+              myId={myId}
+              onAction={(action) => sessionRef.current?.sendAction(action)}
+            />
+          )}
+
+          {status === 'online' && roomState === 'started' && game?.game === 'uno' && (
+            <UnoPhone
               game={game}
               players={players}
               myId={myId}
