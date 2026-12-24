@@ -18,7 +18,7 @@ export default function MemoryPhone({ game, players, myId, onAction }: Props) {
   return (
     <div className="hangman-phone">
       <p className="game-category">
-        🃏 Jogo da Memória · Partida {game.round} · {pairsFound}/8 pares
+        🃏 Jogo da Memória · Partida {game.round} · {pairsFound}/{game.cards.length / 2} pares
       </p>
 
       {game.phase === 'round-over' ? (
@@ -46,7 +46,7 @@ export default function MemoryPhone({ game, players, myId, onAction }: Props) {
         </p>
       )}
 
-      <div className="memory-phone-grid" role="group" aria-label="Cartas de 1 a 16">
+      <div className="memory-phone-grid" role="group" aria-label="Cartas numeradas">
         {game.cards.map((card, index) => {
           const matched = card.matchedBy !== null
           const mine = card.matchedBy === myId

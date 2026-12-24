@@ -29,8 +29,8 @@ cada jogador é o controle** — sem instalar nada, é só escanear o QR Code.
    rotação: o vencedor fica, o perdedor vai para o fim da fila e o próximo
    espectador entra como desafiante (no empate, quem sai é o X); com só 2
    jogadores é revanche, alternando quem começa. O placar acumula.
-   No **Jogo da Memória**, a TV mostra 16 cartas viradas para baixo (8 pares
-   de emojis), numeradas de 1 a 16, o placar de pares e de quem é a vez.
+   No **Jogo da Memória**, a TV mostra 36 cartas viradas para baixo (18 pares
+   de emojis sorteados de um banco maior), numeradas de 1 a 36 em grade 6x6, o placar de pares e de quem é a vez.
    No celular, quem está na vez toca em 2 números para virar as cartas
    (cartas já encontradas ficam desabilitadas). Par encontrado fica virado,
    vale 1 ponto e o jogador joga de novo; errando, as cartas viram de volta

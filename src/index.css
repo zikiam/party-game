@@ -1218,16 +1218,16 @@ input {
 /* ---------- jogo da memória ---------- */
 .memory-tv-grid {
   display: grid;
-  grid-template-columns: repeat(4, minmax(84px, 118px));
-  gap: 0.8rem;
+  grid-template-columns: repeat(6, minmax(62px, 96px));
+  gap: 0.55rem;
   justify-content: center;
   margin: 0.6rem 0 0.4rem;
 }
 
 .memory-tv-card {
   position: relative;
-  aspect-ratio: 3 / 4;
-  border-radius: 18px;
+  aspect-ratio: 1;
+  border-radius: 14px;
   border: 2px solid var(--card-border);
   background: linear-gradient(150deg, #3b1d6e, #241047);
   display: flex;
@@ -1237,7 +1237,7 @@ input {
 }
 
 .memory-tv-emoji {
-  font-size: 2.6rem;
+  font-size: 2rem;
   line-height: 1;
   color: rgba(255, 255, 255, 0.35);
   font-weight: 800;
@@ -1261,15 +1261,15 @@ input {
 
 .memory-card-number {
   position: absolute;
-  top: 0.4rem;
-  left: 0.55rem;
+  top: 0.28rem;
+  left: 0.35rem;
   font-weight: 800;
-  font-size: 0.95rem;
+  font-size: 0.8rem;
   color: var(--accent);
   background: rgba(20, 10, 40, 0.55);
   border-radius: 999px;
-  min-width: 1.55rem;
-  height: 1.55rem;
+  min-width: 1.35rem;
+  height: 1.35rem;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -1278,23 +1278,23 @@ input {
 
 .memory-card-owner {
   position: absolute;
-  bottom: 0.35rem;
-  right: 0.5rem;
-  font-size: 1.15rem;
+  bottom: 0.2rem;
+  right: 0.35rem;
+  font-size: 0.95rem;
 }
 
 .memory-phone-grid {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 0.55rem;
-  width: min(420px, 100%);
+  grid-template-columns: repeat(6, 1fr);
+  gap: 0.4rem;
+  width: min(440px, 100%);
   margin: 0.4rem auto;
 }
 
 .memory-phone-card {
   position: relative;
-  aspect-ratio: 3 / 4;
-  border-radius: 16px;
+  aspect-ratio: 1;
+  border-radius: 12px;
   border: 2px solid var(--card-border);
   background: linear-gradient(150deg, #3b1d6e, #241047);
   color: var(--text);
@@ -1315,7 +1315,7 @@ input {
 }
 
 .memory-phone-card .memory-card-emoji {
-  font-size: 1.9rem;
+  font-size: 1.35rem;
   font-weight: 800;
   color: rgba(255, 255, 255, 0.4);
 }

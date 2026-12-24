@@ -94,7 +94,7 @@ const GAME_MENU: {
     id: 'memoria',
     emoji: '🃏',
     name: 'Jogo da Memória',
-    description: 'Encontre os 8 pares de emojis',
+    description: 'Encontre os 18 pares de emojis',
     minPlayers: 1,
   },
 ]
@@ -631,9 +631,9 @@ export default function TvPage() {
                   <div className="tv-game-center">
                     <p className="game-category">
                       🃏 Jogo da Memória · Partida {game.round} ·{' '}
-                      {game.cards.filter((c) => c.matchedBy).length / 2}/8 pares
+                      {game.cards.filter((c) => c.matchedBy).length / 2}/{game.cards.length / 2} pares
                     </p>
-                    <div className="memory-tv-grid" aria-label="Cartas de 1 a 16">
+                    <div className="memory-tv-grid" aria-label="Cartas numeradas">
                       {game.cards.map((card, index) => {
                         const faceUp =
                           card.matchedBy !== null || game.flipped.includes(index)
