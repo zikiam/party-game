@@ -882,27 +882,52 @@ input {
   padding: 0.85rem 1.3rem;
 }
 
-/* ---------- menu de jogos ---------- */
-.game-menu {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 1rem;
+/* ---------- menu de jogos (carrossel) ---------- */
+.game-carousel {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
   width: 100%;
-  max-width: 640px;
+  max-width: 760px;
 }
 
-@media (max-width: 560px) {
-  .game-menu {
-    grid-template-columns: 1fr;
-  }
+.game-menu {
+  display: flex;
+  gap: 0.9rem;
+  flex: 1;
+  min-width: 0;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  scroll-behavior: smooth;
+  padding: 0.6rem 0.2rem;
+  scrollbar-width: none;
 }
+
+.game-menu::-webkit-scrollbar { display: none; }
+
+.carousel-arrow {
+  flex: 0 0 auto;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 2px solid var(--card-border);
+  background: var(--card);
+  color: var(--text);
+  font-size: 1.8rem;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.carousel-arrow:hover { border-color: var(--accent); color: var(--accent); }
 
 .game-card {
+  flex: 0 0 168px;
+  scroll-snap-align: start;
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 0.35rem;
-  padding: 1.4rem 1rem;
+  padding: 1.1rem 0.8rem;
   border-radius: 22px;
   border: 3px solid var(--card-border);
   background: rgba(255, 255, 255, 0.04);
@@ -918,11 +943,12 @@ input {
 }
 
 .game-card strong {
-  font-size: 1.35rem;
+  font-size: 1.15rem;
+  text-align: center;
 }
 
 .game-card-emoji {
-  font-size: 2.6rem;
+  font-size: 2.2rem;
   line-height: 1.1;
 }
 

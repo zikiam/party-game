@@ -63,7 +63,7 @@ cada jogador é o controle** — sem instalar nada, é só escanear o QR Code.
    e vence quem levar os 4 peões ao fim (+100).
    No **Quem sou eu?** (2 ou mais jogadores), cada rodada sorteia uma
    categoria (Animais, Profissões, Famosos e Personagens, Objetos ou
-   Comidas — banco fixo de 75 palavras) e uma palavra secreta diferente
+   Cantores, Atores, Esporte, Personagens Famosos e Apresentadores de TV — banco fixo de 75 nomes bem famosos) e uma palavra secreta diferente
    para cada jogador. A TV nunca mostra as palavras secretas: só os
    cards com placar, a categoria, de quem é a vez de perguntar e os
    votos rápidos da mesa (Sim/Não/Talvez). No celular, cada um vê as

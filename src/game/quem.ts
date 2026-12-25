@@ -11,48 +11,48 @@ import type { Player } from '../lib/types'
 
 export const QUEM_CATEGORIES: { name: string; emoji: string; words: string[] }[] = [
   {
-    name: 'Animais',
-    emoji: '🦁',
+    name: 'Cantores e Cantoras',
+    emoji: '🎤',
     words: [
-      'Elefante', 'Girafa', 'Pinguim', 'Tubarão', 'Borboleta',
-      'Cavalo', 'Macaco', 'Coruja', 'Jacaré', 'Golfinho',
-      'Panda', 'Canguru', 'Aranha', 'Papagaio', 'Tartaruga',
+      'Roberto Carlos', 'Ivete Sangalo', 'Anitta', 'Michel Teló', 'Luan Santana',
+      'Paula Fernandes', 'Wesley Safadão', 'Claudia Leitte', 'Daniel', 'Leonardo',
+      'Zezé Di Camargo', 'Sandy', 'Thiaguinho', 'Ludmilla', 'Gusttavo Lima',
     ],
   },
   {
-    name: 'Profissões',
-    emoji: '👩‍🚀',
+    name: 'Atores e Atrizes',
+    emoji: '🎬',
     words: [
-      'Astronauta', 'Bombeiro', 'Professor', 'Médico', 'Padeiro',
-      'Policial', 'Cantor', 'Jogador de futebol', 'Chef de cozinha', 'Piloto',
-      'Dentista', 'Mecânico', 'Jornalista', 'Palhaço', 'Veterinário',
+      'Fernanda Montenegro', 'Tony Ramos', 'Glória Pires', 'Cauã Reymond', 'Paolla Oliveira',
+      'Grazi Massafera', 'Selton Mello', 'Lázaro Ramos', 'Taís Araújo', 'Murilo Benício',
+      'Giovanna Antonelli', 'Rodrigo Santoro', 'Ingrid Guimarães', 'Leandro Hassum', 'Fábio Porchat',
     ],
   },
   {
-    name: 'Famosos e Personagens',
+    name: 'Esporte',
+    emoji: '⚽',
+    words: [
+      'Pelé', 'Neymar', 'Marta', 'Ronaldinho Gaúcho', 'Ronaldo Fenômeno',
+      'Ayrton Senna', 'Rebeca Andrade', 'Gabriel Medina', 'Zico', 'Romário',
+      'Vini Jr', 'Hortência', 'Oscar Schmidt', 'Daiane dos Santos', 'Falcão do Futsal',
+    ],
+  },
+  {
+    name: 'Personagens Famosos',
     emoji: '🎭',
     words: [
-      'Papai Noel', 'Batman', 'Homem-Aranha', 'Cinderela', 'Shrek',
-      'Mickey Mouse', 'Bob Esponja', 'Pikachu', 'Harry Potter', 'Mulher-Maravilha',
-      'Saci-Pererê', 'Curupira', 'Mônica', 'Cebolinha', 'Chaves',
+      'Mickey Mouse', 'Homem-Aranha', 'Batman', 'Super-Homem', 'Mulher-Maravilha',
+      'Bob Esponja', 'Chaves', 'Chapolin', 'Mônica', 'Cebolinha',
+      'Saci-Pererê', 'Papai Noel', 'Hulk', 'Elsa do Frozen', 'Shrek',
     ],
   },
   {
-    name: 'Objetos',
-    emoji: '🎸',
+    name: 'Apresentadores de TV',
+    emoji: '📺',
     words: [
-      'Violão', 'Guarda-chuva', 'Bicicleta', 'Geladeira', 'Relógio',
-      'Óculos de sol', 'Mochila', 'Cadeira', 'Telefone', 'Espelho',
-      'Chave', 'Lanterna', 'Tesoura', 'Bola de futebol', 'Computador',
-    ],
-  },
-  {
-    name: 'Comidas',
-    emoji: '🍕',
-    words: [
-      'Pizza', 'Brigadeiro', 'Feijoada', 'Sorvete', 'Pão de queijo',
-      'Banana', 'Chocolate', 'Pipoca', 'Coxinha', 'Açaí',
-      'Bolo de cenoura', 'Melancia', 'Hambúrguer', 'Queijo', 'Manga',
+      'Silvio Santos', 'Faustão', 'Ana Maria Braga', 'Luciano Huck', 'Xuxa',
+      'Eliana', 'Rodrigo Faro', 'Serginho Groisman', 'Pedro Bial', 'Fátima Bernardes',
+      'William Bonner', 'Ratinho', 'Marcos Mion', 'Angélica', 'Maisa',
     ],
   },
 ]

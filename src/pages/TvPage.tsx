@@ -241,6 +241,7 @@ export default function TvPage() {
   const [confettiBurst, setConfettiBurst] = useState(0)
   const [quemArtSeq, setQuemArtSeq] = useState(0)
   const gameRef = useRef<AnyGameState | null>(null)
+  const menuRef = useRef<HTMLDivElement | null>(null)
 
   const updateGame = useCallback((next: AnyGameState | null) => {
     gameRef.current = next
@@ -1161,7 +1162,23 @@ export default function TvPage() {
               </ul>
             )}
 
-            <div className="game-menu" role="radiogroup" aria-label="Escolha o jogo">
+            <div className="game-carousel">
+              <button
+                type="button"
+                className="carousel-arrow"
+                aria-label="Jogos anteriores"
+                onClick={() =>
+                  menuRef.current?.scrollBy({ left: -360, behavior: 'smooth' })
+                }
+              >
+                ‹
+              </button>
+              <div
+                className="game-menu"
+                role="radiogroup"
+                aria-label="Escolha o jogo"
+                ref={menuRef}
+              >
               {GAME_MENU.map((option) => (
                 <button
                   key={option.id}
@@ -1179,7 +1196,19 @@ export default function TvPage() {
                   )}
                 </button>
               ))}
+              </div>
+              <button
+                type="button"
+                className="carousel-arrow"
+                aria-label="Próximos jogos"
+                onClick={() =>
+                  menuRef.current?.scrollBy({ left: 360, behavior: 'smooth' })
+                }
+              >
+                ›
+              </button>
             </div>
+            <p className="muted center">◀ role para ver os {GAME_MENU.length} jogos ▶</p>
 
             {(() => {
               const option = GAME_MENU.find((g) => g.id === selectedGame)!
