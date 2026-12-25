@@ -4,6 +4,7 @@ import BattleshipBoard from '../components/BattleshipBoard'
 import Confetti from '../components/Confetti'
 import Dice from '../components/Dice'
 import UnoCard from '../components/UnoCard'
+import Countdown from '../components/Countdown'
 import HangmanFigure from '../components/HangmanFigure'
 import LudoBoard from '../components/LudoBoard'
 import Scoreboard from '../components/Scoreboard'
@@ -52,6 +53,16 @@ import {
   UNO_COLORS,
   type UnoState,
 } from '../game/uno'
+import {
+  applySenhaCorrect,
+  applySenhaEndTurn,
+  applySenhaSkip,
+  createSenhaMatch,
+  dicaIdOf,
+  toSenhaPublicState,
+  SENHA_TARGET_POINTS,
+  type SenhaState,
+} from '../game/senha'
 import {
   applyAnswerVote,
   applyEndRound,
@@ -114,7 +125,7 @@ const STATUS_LABEL: Record<ConnStatus, string> = {
   error: 'Erro de conexão',
 }
 
-type SelectedGame = 'forca' | 'velha' | 'memoria' | 'batalha' | 'ludo' | 'quem' | 'uno'
+type SelectedGame = 'forca' | 'velha' | 'memoria' | 'batalha' | 'ludo' | 'quem' | 'uno' | 'senha'
 type AnyGameState =
   | HangmanState
   | TicTacToeState
@@ -123,6 +134,7 @@ type AnyGameState =
   | LudoState
   | QuemState
   | UnoState
+  | SenhaState
 
 const GAME_MENU: {
   id: SelectedGame
@@ -174,6 +186,13 @@ const GAME_MENU: {
     minPlayers: 2,
   },
   {
+    id: 'senha',
+    emoji: '🔐',
+    name: 'Mega Senha',
+    description: '2 contra 2: dicas por voz contra o relógio',
+    minPlayers: 4,
+  },
+  {
     id: 'memoria',
     emoji: '🃏',
     name: 'Jogo da Memória',
@@ -218,7 +237,9 @@ export default function TvPage() {
                 ? toQuemPublicState(next)
                 : next.game === 'uno'
                   ? toUnoPublicState(next)
-                  : next
+                  : next.game === 'senha'
+                    ? toSenhaPublicState(next)
+                    : next
         : null,
     )
     if (next?.game === 'batalha') {
@@ -237,6 +258,12 @@ export default function TvPage() {
       // Cada jogador recebe só a própria mão.
       for (const id of next.playerIds) {
         sessionRef.current?.sendGameTo(id, toUnoPublicState(next, id))
+      }
+    }
+    if (next?.game === 'senha') {
+      // A senha só vai para o celular do jogador Dica.
+      for (const id of next.playerIds) {
+        sessionRef.current?.sendGameTo(id, toSenhaPublicState(next, id))
       }
     }
   }, [])
@@ -266,7 +293,15 @@ export default function TvPage() {
                     : action.type === 'pass-turn'
                       ? applyLudoPass(current, playerId, playersRef.current)
                       : null
-                : current.game === 'uno'
+                : current.game === 'senha'
+                  ? action.type === 'senha-correct'
+                    ? applySenhaCorrect(current, playerId, playersRef.current)
+                    : action.type === 'senha-skip'
+                      ? applySenhaSkip(current, playerId, playersRef.current)
+                      : action.type === 'senha-end'
+                        ? applySenhaEndTurn(current, playersRef.current)
+                        : null
+                  : current.game === 'uno'
                   ? action.type === 'play-card'
                     ? applyUnoPlay(
                         current,
@@ -387,6 +422,11 @@ export default function TvPage() {
         sessionRef.current?.sendGameTo(id, toUnoPublicState(current, id))
       }
     }
+    if (current?.game === 'senha') {
+      for (const id of current.playerIds) {
+        sessionRef.current?.sendGameTo(id, toSenhaPublicState(current, id))
+      }
+    }
     return merged
   }, [updateGame])
 
@@ -422,6 +462,8 @@ export default function TvPage() {
         (current.game === 'quem' &&
           current.playerIds.some((id) => botIds.has(id))) ||
         (current.game === 'uno' &&
+          current.playerIds.some((id) => botIds.has(id))) ||
+        (current.game === 'senha' &&
           current.playerIds.some((id) => botIds.has(id))))
     ) {
       updateGame(null)
@@ -471,6 +513,21 @@ export default function TvPage() {
       }
       if (isBot(current.currentPlayerId)) {
         handleAction(current.currentPlayerId, { type: 'pass-turn' })
+      }
+      return
+    }
+    // Mega Senha: o bot Dica acerta, pula ou encerra o turno.
+    if (current.game === 'senha') {
+      if (current.phase !== 'playing') return
+      const dicaId = dicaIdOf(current)
+      if (!botsRef.current.some((bot) => bot.id === dicaId)) return
+      const roll = Math.random()
+      if (roll < 0.65) {
+        handleAction(dicaId, { type: 'senha-correct' })
+      } else if (roll < 0.85 && current.skipsLeft > 0) {
+        handleAction(dicaId, { type: 'senha-skip' })
+      } else {
+        handleAction(dicaId, { type: 'senha-end' })
       }
       return
     }
@@ -639,6 +696,22 @@ export default function TvPage() {
     return () => window.clearTimeout(timer)
   }, [game])
 
+  // Mega Senha: cronômetro do turno encerra e troca a dupla.
+  useEffect(() => {
+    if (!game || game.game !== 'senha' || game.phase !== 'playing') return
+    const remaining = game.endsAt - Date.now()
+    const timer = window.setTimeout(
+      () => {
+        const current = gameRef.current
+        if (!current || current.game !== 'senha') return
+        const next = applySenhaEndTurn(current, playersRef.current, true)
+        if (next) updateGame(next)
+      },
+      Math.max(0, remaining),
+    )
+    return () => window.clearTimeout(timer)
+  }, [game, updateGame])
+
   // Memória: cartas que não formaram par viram de volta após 1,5s.
   useEffect(() => {
     if (!game || game.game !== 'memoria') return
@@ -660,6 +733,17 @@ export default function TvPage() {
   }
 
   const startGame = () => {
+    if (selectedGame === 'senha') {
+      const match = createSenhaMatch({
+        round: 1,
+        players: playersRef.current,
+        scores: {},
+      })
+      if (!match) return
+      changeRoomState('started')
+      updateGame(match)
+      return
+    }
     if (selectedGame === 'uno') {
       const match = createUnoMatch({
         round: 1,
@@ -764,6 +848,18 @@ export default function TvPage() {
         scores: current.scores,
         starterId,
         queue,
+      })
+      if (match) updateGame(match)
+      return
+    }
+    if (current.game === 'senha') {
+      const matchPlayers = current.playerIds
+        .map((id) => playersRef.current.find((pl) => pl.id === id))
+        .filter((pl): pl is Player => Boolean(pl))
+      const match = createSenhaMatch({
+        round: current.round + 1,
+        players: matchPlayers,
+        scores: current.scores,
       })
       if (match) updateGame(match)
       return
@@ -981,6 +1077,11 @@ export default function TvPage() {
                   👀 Os 6 primeiros jogam; os demais assistem pelo celular.
                 </p>
               )}
+              {selectedGame === 'senha' && players.length > 4 && (
+                <p className="muted">
+                  👀 Os 4 primeiros formam as duplas; os demais assistem pelo celular.
+                </p>
+              )}
               {selectedGame === 'ludo' && players.length > 4 && (
                     <p className="muted center">
                       Os 4 primeiros jogam; os demais assistem.
@@ -1166,6 +1267,107 @@ export default function TvPage() {
                       <div className="btn-row">
                         <button className="btn btn-start" onClick={nextRound}>
                           Nova rodada →
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                ) : game.game === 'senha' ? (
+                  <div className="tv-game-center">
+                    <p className="game-category">
+                      🔐 Mega Senha · Meta: {SENHA_TARGET_POINTS} pontos
+                    </p>
+                    {game.phase === 'playing' ? (
+                      <p className="turn-banner">
+                        {(() => {
+                          const dica = players.find(
+                            (pl) => pl.id === dicaIdOf(game),
+                          )
+                          const guesser = players.find(
+                            (pl) =>
+                              pl.id ===
+                              game.teams[game.activeTeam][
+                                1 - game.dicaIndex[game.activeTeam]
+                              ],
+                          )
+                          return `🎤 Dupla ${game.activeTeam} jogando: ${dica?.avatar ?? ''} ${dica?.name ?? ''} dá as dicas, ${guesser?.avatar ?? ''} ${guesser?.name ?? ''} adivinha`
+                        })()}
+                      </p>
+                    ) : (
+                      <p className="turn-banner">
+                        🏆 Dupla {game.winnerTeam} campeã do Mega Senha!
+                      </p>
+                    )}
+
+                    <div className="senha-teams">
+                      {(['A', 'B'] as const).map((team) => (
+                        <div
+                          key={team}
+                          className={`senha-team ${
+                            game.phase === 'playing' && game.activeTeam === team
+                              ? 'senha-team-active'
+                              : ''
+                          } ${game.winnerTeam === team ? 'senha-team-winner' : ''}`}
+                        >
+                          <strong>
+                            Dupla {team}
+                            {game.winnerTeam === team ? ' 🏆' : ''}
+                          </strong>
+                          <span className="senha-team-score">
+                            {game.teamScores[team]}
+                          </span>
+                          {game.teams[team].map((id) => {
+                            const player = players.find((pl) => pl.id === id)
+                            const isDica =
+                              game.phase === 'playing' &&
+                              game.activeTeam === team &&
+                              dicaIdOf(game) === id
+                            return (
+                              <span key={id}>
+                                {player?.avatar} {player?.name ?? '—'}
+                                {isDica ? ' 🎤 Dica' : ''}
+                              </span>
+                            )
+                          })}
+                        </div>
+                      ))}
+                    </div>
+
+                    {game.phase === 'playing' && (
+                      <div className="senha-tv-info">
+                        <span className="quem-category-chip">
+                          {game.categoryEmoji} Categoria: {game.category}
+                        </span>
+                        <Countdown endsAt={game.endsAt} />
+                        <span>
+                          ✅ {game.turnCorrect} no turno · ⏭️ {game.skipsLeft}{' '}
+                          pulo(s)
+                        </span>
+                      </div>
+                    )}
+
+                    {game.history.length > 0 && (
+                      <div className="senha-history" aria-label="Histórico">
+                        {game.history.slice(-8).map((entry, index) => (
+                          <span
+                            key={`${entry.word}-${index}`}
+                            className={`senha-history-item senha-history-${entry.result}`}
+                          >
+                            {entry.result === 'correct'
+                              ? '✅'
+                              : entry.result === 'timeout'
+                                ? '⏰'
+                                : '⏭️'}{' '}
+                            {entry.word} (Dupla {entry.team})
+                          </span>
+                        ))}
+                      </div>
+                    )}
+
+                    <p className="game-message">{game.lastMessage}</p>
+                    {game.phase === 'round-over' && (
+                      <div className="btn-row">
+                        <button className="btn btn-start" onClick={nextRound}>
+                          Nova partida (sortear duplas) →
                         </button>
                       </div>
                     )}
@@ -1635,7 +1837,7 @@ export default function TvPage() {
                   </>
                 )}
 
-                {game.game !== 'forca' && (
+                {game.game !== 'forca' && game.game !== 'senha' && (
                   <Scoreboard
                     players={players}
                     scores={game.scores}
@@ -1690,6 +1892,11 @@ export default function TvPage() {
                   ) ??
                   (isBot(game.currentPlayerId) ? game.currentPlayerId : undefined))
             return bots.find((bot) => bot.id === actor)?.name ?? null
+          }
+          if (game.game === 'senha') {
+            if (game.phase !== 'playing') return null
+            const dicaId = dicaIdOf(game)
+            return bots.find((bot) => bot.id === dicaId)?.name ?? null
           }
           if (game.game === 'batalha' && game.phase === 'placing') {
             const waiting = game.duelists.find(

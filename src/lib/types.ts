@@ -47,6 +47,9 @@ export type GameAction =
       swapTargetId?: string
     }
   | { type: 'draw-card' }
+  | { type: 'senha-correct' }
+  | { type: 'senha-skip' }
+  | { type: 'senha-end' }
 
 export interface HostEvents {
   onPlayers: (players: Player[]) => void

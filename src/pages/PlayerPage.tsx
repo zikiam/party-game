@@ -7,6 +7,7 @@ import {
 import { isLudoState, type LudoState } from '../game/ludo'
 import { isQuemPublicState, type QuemPublicState } from '../game/quem'
 import { isUnoPublicState, type UnoPublicState } from '../game/uno'
+import { isSenhaPublicState, type SenhaPublicState } from '../game/senha'
 import {
   isHangmanPublicState,
   type HangmanPublicState,
@@ -25,6 +26,7 @@ import HangmanPhone from './HangmanPhone'
 import LudoPhone from './LudoPhone'
 import QuemPhone from './QuemPhone'
 import UnoPhone from './UnoPhone'
+import SenhaPhone from './SenhaPhone'
 import MemoryPhone from './MemoryPhone'
 import TicTacToePhone from './TicTacToePhone'
 import {
@@ -83,7 +85,7 @@ export default function PlayerPage() {
   const [status, setStatus] = useState<ConnStatus>('connecting')
   const [roomState, setRoomState] = useState<RoomState>('lobby')
   const [players, setPlayers] = useState<Player[]>([])
-  const [game, setGame] = useState<HangmanPublicState | TicTacToePublicState | MemoryPublicState | BattleshipPublicState | LudoState | QuemPublicState | UnoPublicState | null>(null)
+  const [game, setGame] = useState<HangmanPublicState | TicTacToePublicState | MemoryPublicState | BattleshipPublicState | LudoState | QuemPublicState | UnoPublicState | SenhaPublicState | null>(null)
   const [myId, setMyId] = useState('')
   const [formError, setFormError] = useState('')
   const sessionRef = useRef<PlayerSession | null>(null)
@@ -139,7 +141,8 @@ export default function PlayerPage() {
             isBattleshipPublicState(value) ||
             isLudoState(value) ||
             isQuemPublicState(value) ||
-            isUnoPublicState(value)
+            isUnoPublicState(value) ||
+            isSenhaPublicState(value)
             ? value
             : null,
         )
@@ -240,6 +243,15 @@ export default function PlayerPage() {
 
           {status === 'online' && roomState === 'started' && game?.game === 'uno' && (
             <UnoPhone
+              game={game}
+              players={players}
+              myId={myId}
+              onAction={(action) => sessionRef.current?.sendAction(action)}
+            />
+          )}
+
+          {status === 'online' && roomState === 'started' && game?.game === 'senha' && (
+            <SenhaPhone
               game={game}
               players={players}
               myId={myId}

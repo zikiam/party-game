@@ -11,7 +11,7 @@ cada jogador é o controle** — sem instalar nada, é só escanear o QR Code.
    escolhe nome, avatar e cor, e entra. Quem não escanear pode abrir `/jogar`
    e digitar o código manualmente.
 3. Os jogadores aparecem na TV em tempo real. No lobby, o host escolhe o jogo
-   no menu (**Jogo da Forca**, **Jogo da Velha**, **Batalha Naval**, **Ludo**, **Quem sou eu?**, **Uno** ou **Jogo da Memória**) e clica em iniciar.
+   no menu (**Jogo da Forca**, **Jogo da Velha**, **Batalha Naval**, **Ludo**, **Quem sou eu?**, **Uno**, **Mega Senha** ou **Jogo da Memória**) e clica em iniciar.
    Na **Forca** é disputa, estilo Roda a Roda: a palavra é a mesma para
    todos, mas cada jogador tem o seu próprio boneco na TV. Acertar a letra
    mantém a vez; errar desenha uma parte no próprio boneco e passa a vez.
@@ -83,6 +83,17 @@ cada jogador é o controle** — sem instalar nada, é só escanear o QR Code.
    próximo pode empilhar outro +2/+4, mas um +2 só acumula sobre um +4
    se a cor ativa for a cor do +2; quem não acumula compra o total e
    perde a vez. Quem zerar a mão vence (+100) e a TV mostra o pódio.
+   No **Mega Senha** (2 vs 2; excedentes assistem), as duplas são
+   sorteadas ao iniciar e os papéis de Dica/Adivinhador alternam a
+   cada turno da dupla. Banco de 72 senhas em 6 categorias (Objetos,
+   Animais, Filmes e Cultura, Lugares, Comidas e Profissões). Turnos
+   de 60 segundos alternados entre as duplas, com 2 pulos por turno e
+   meta de 10 pontos. A TV nunca mostra a senha ativa: só placar das
+   duplas, quem joga, categoria, cronômetro, acertos/pulos do turno e
+   histórico de senhas já resolvidas. No celular, o Dica vê a senha em
+   destaque e os botões Acertou!/Pular; o Adivinhador vê categoria e
+   cronômetro; a outra dupla e espectadores aguardam com o placar. A
+   senha só é enviada ao celular do Dica.
 
 ## Rodando localmente
 
@@ -142,4 +153,5 @@ src/
   game/ludo.ts           lógica do Ludo
   game/quem.ts           lógica do Quem sou eu? (75 palavras)
   game/uno.ts            lógica do Uno (110 cartas, acúmulo, troca de mãos)
+  game/senha.ts          lógica do Mega Senha 2x2 (72 senhas)
 ```
