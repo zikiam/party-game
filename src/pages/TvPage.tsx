@@ -200,6 +200,7 @@ export default function TvPage() {
   const botCounterRef = useRef(0)
   const ludoHomeCountRef = useRef(0)
   const [confettiBurst, setConfettiBurst] = useState(0)
+  const [quemArtSeq, setQuemArtSeq] = useState(0)
   const gameRef = useRef<AnyGameState | null>(null)
 
   const updateGame = useCallback((next: AnyGameState | null) => {
@@ -284,7 +285,7 @@ export default function TvPage() {
                   ? action.type === 'pass-turn'
                     ? applyPassTurn(current, playerId, playersRef.current)
                     : action.type === 'vote-answer'
-                      ? applyAnswerVote(current, playerId, action.vote)
+                      ? applyAnswerVote(current, playerId, action.vote, playersRef.current)
                       : action.type === 'start-guess'
                         ? applyStartGuess(current, playerId, playersRef.current)
                         : action.type === 'vote-guess'
@@ -628,6 +629,14 @@ export default function TvPage() {
       return () => window.clearTimeout(timer)
     }
     ludoHomeCountRef.current = homeCount
+  }, [game])
+
+  // Quem sou eu?: arte grande do resultado (SIM/NÃO/TALVEZ, ACERTOU/ERROU).
+  useEffect(() => {
+    if (!game || game.game !== 'quem' || !game.lastResult) return
+    setQuemArtSeq(game.lastResult.seq)
+    const timer = window.setTimeout(() => setQuemArtSeq(0), 3000)
+    return () => window.clearTimeout(timer)
   }, [game])
 
   // Memória: cartas que não formaram par viram de volta após 1,5s.
@@ -1163,6 +1172,49 @@ export default function TvPage() {
                   </div>
                 ) : game.game === 'quem' ? (
                   <div className="tv-game-center">
+                    {game.lastResult && quemArtSeq === game.lastResult.seq && (
+                      <div
+                        className={`quem-art quem-art-${
+                          game.lastResult.kind === 'answer'
+                            ? game.lastResult.answer
+                            : game.lastResult.kind
+                        }`}
+                        role="status"
+                      >
+                        <span className="quem-art-watermark" aria-hidden="true">
+                          {game.lastResult.kind === 'answer'
+                            ? game.lastResult.answer === 'sim'
+                              ? '✓'
+                              : game.lastResult.answer === 'nao'
+                                ? '✗'
+                                : '?'
+                            : game.lastResult.kind === 'guess-correct'
+                              ? '✓'
+                              : '✗'}
+                        </span>
+                        <span className="quem-art-title">
+                          {game.lastResult.kind === 'answer'
+                            ? game.lastResult.answer === 'sim'
+                              ? 'SIM!'
+                              : game.lastResult.answer === 'nao'
+                                ? 'NÃO!'
+                                : 'TALVEZ…'
+                            : game.lastResult.kind === 'guess-correct'
+                              ? 'ACERTOU!'
+                              : 'ERROU!'}
+                        </span>
+                        <span className="quem-art-phrase">
+                          {game.lastResult.kind === 'answer'
+                            ? `A mesa respondeu para ${game.lastResult.playerName}`
+                            : game.lastResult.kind === 'guess-correct'
+                              ? `${game.lastResult.playerName} é ${game.lastResult.word}! 🎉`
+                              : `${game.lastResult.playerName} não é ele(a)…`}
+                        </span>
+                        {game.lastResult.kind === 'guess-correct' && (
+                          <Confetti key={game.lastResult.seq} />
+                        )}
+                      </div>
+                    )}
                     <p className="game-category">
                       🤔 Quem sou eu? · Rodada {game.round} · {game.categoryEmoji}{' '}
                       {game.category}

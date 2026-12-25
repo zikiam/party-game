@@ -59,6 +59,17 @@ export const QUEM_CATEGORIES: { name: string; emoji: string; words: string[] }[]
 
 export type AnswerVote = 'sim' | 'nao' | 'talvez'
 
+/** Resultado para a arte grande na TV (resposta da mesa ou chute). */
+export interface QuemResult {
+  seq: number
+  kind: 'answer' | 'guess-correct' | 'guess-wrong'
+  answer: AnswerVote | null
+  playerId: string
+  playerName: string
+  /** Só no acerto: a palavra revelada. */
+  word: string | null
+}
+
 export interface QuemState {
   game: 'quem'
   round: number
@@ -81,6 +92,7 @@ export interface QuemState {
   scores: Record<string, number>
   winnerId: string | null
   lastMessage: string
+  lastResult: QuemResult | null
 }
 
 export interface QuemPublicState {
@@ -100,6 +112,7 @@ export interface QuemPublicState {
   scores: Record<string, number>
   winnerId: string | null
   lastMessage: string
+  lastResult: QuemResult | null
 }
 
 function shuffle<T>(list: T[]): T[] {
@@ -146,6 +159,7 @@ export function createQuemMatch(options: {
     guessVotes: {},
     scores: { ...options.scores },
     winnerId: null,
+    lastResult: null,
     lastMessage: `Rodada ${options.round}! ${category.emoji} Categoria: ${category.name}. Vez de ${starter.name} perguntar.`,
   }
 }
@@ -177,6 +191,7 @@ export function toQuemPublicState(
     guessVotes: state.guessVotes,
     scores: state.scores,
     winnerId: state.winnerId,
+    lastResult: state.lastResult,
     lastMessage: state.lastMessage,
   }
 }
@@ -211,11 +226,38 @@ export function applyAnswerVote(
   state: QuemState,
   playerId: string,
   vote: AnswerVote,
+  players: Player[] = [],
 ): QuemState | null {
   if (state.phase !== 'playing') return null
   if (!state.playerIds.includes(playerId)) return null
   if (playerId === state.currentPlayerId) return null
-  return { ...state, votes: { ...state.votes, [playerId]: vote } }
+  const votes = { ...state.votes, [playerId]: vote }
+  const eligible = state.playerIds.length - 1
+  const counts: Record<AnswerVote, number> = { sim: 0, nao: 0, talvez: 0 }
+  for (const value of Object.values(votes)) counts[value] += 1
+  const winner = (Object.keys(counts) as AnswerVote[]).find(
+    (option) => counts[option] > eligible / 2,
+  )
+  if (!winner) return { ...state, votes }
+  // Maioria da mesa votou igual: a vez passa automaticamente.
+  const asker = players.find((p) => p.id === state.currentPlayerId)
+  const nextId = nextActiveId(state, state.currentPlayerId, state.guessedIds)
+  const next = players.find((p) => p.id === nextId)
+  const label = winner === 'sim' ? 'SIM' : winner === 'nao' ? 'NÃO' : 'TALVEZ'
+  return {
+    ...state,
+    votes: {},
+    currentPlayerId: nextId,
+    lastResult: {
+      seq: (state.lastResult?.seq ?? 0) + 1,
+      kind: 'answer',
+      answer: winner,
+      playerId: state.currentPlayerId,
+      playerName: asker?.name ?? 'Jogador',
+      word: null,
+    },
+    lastMessage: `A mesa respondeu ${label} para ${asker?.name ?? 'o perguntante'}! Vez de ${next?.name ?? ''} perguntar.`,
+  }
 }
 
 export function applyStartGuess(
@@ -270,7 +312,15 @@ export function applyGuessVote(
       guessVotes: {},
       votes: {},
       currentPlayerId: nextId,
-      lastMessage: `❌ A mesa decidiu: ${guesser?.name ?? 'jogador'} errou o chute. Vez de ${next?.name ?? ''} perguntar.`,
+      lastResult: {
+        seq: (state.lastResult?.seq ?? 0) + 1,
+        kind: 'guess-wrong',
+        answer: null,
+        playerId: state.guesserId,
+        playerName: guesser?.name ?? 'Jogador',
+        word: null,
+      },
+      lastMessage: `❌ ${guesser?.name ?? 'Jogador'} não é ele(a)! Vez de ${next?.name ?? ''} perguntar.`,
     }
   }
 
@@ -291,7 +341,15 @@ export function applyGuessVote(
       guessedIds,
       scores,
       winnerId: winners.length === 1 ? winners[0] : null,
-      lastMessage: `🎉 ${guesser?.name ?? 'Jogador'} era ${word} e acertou! Todos descobriram quem são!`,
+      lastResult: {
+        seq: (state.lastResult?.seq ?? 0) + 1,
+        kind: 'guess-correct',
+        answer: null,
+        playerId: state.guesserId,
+        playerName: guesser?.name ?? 'Jogador',
+        word,
+      },
+      lastMessage: `🎉 ${guesser?.name ?? 'Jogador'} é ${word}! Todos descobriram quem são!`,
     }
   }
   const nextId = nextActiveId(state, state.guesserId, guessedIds)
@@ -305,7 +363,15 @@ export function applyGuessVote(
     guessedIds,
     scores,
     currentPlayerId: nextId,
-    lastMessage: `✅ ${guesser?.name ?? 'Jogador'} era ${word} e acertou! +1 ponto. Vez de ${next?.name ?? ''} perguntar.`,
+    lastResult: {
+      seq: (state.lastResult?.seq ?? 0) + 1,
+      kind: 'guess-correct',
+      answer: null,
+      playerId: state.guesserId,
+      playerName: guesser?.name ?? 'Jogador',
+      word,
+    },
+    lastMessage: `✅ ${guesser?.name ?? 'Jogador'} é ${word}! +1 ponto. Vez de ${next?.name ?? ''} perguntar.`,
   }
 }
 

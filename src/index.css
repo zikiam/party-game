@@ -2086,3 +2086,64 @@ button.uno-card { cursor: pointer; transition: transform 0.15s ease, filter 0.15
   gap: 0.7rem;
   width: min(360px, 100%);
 }
+
+/* ---------- quem sou eu: arte do resultado ---------- */
+.quem-art {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.6rem;
+  text-align: center;
+  overflow: hidden;
+  animation: quem-art-in 0.35s ease both;
+}
+
+.quem-art-sim, .quem-art-guess-correct { background: radial-gradient(circle at center, #1d7a4f 0%, #0c3d27 75%); }
+.quem-art-nao, .quem-art-guess-wrong { background: radial-gradient(circle at center, #a4232a 0%, #4d0d12 75%); }
+.quem-art-talvez { background: radial-gradient(circle at center, #8a6410 0%, #40300a 75%); }
+
+.quem-art-watermark {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: min(88vh, 88vw);
+  font-weight: 900;
+  line-height: 1;
+  color: rgba(255, 255, 255, 0.16);
+  pointer-events: none;
+}
+
+.quem-art-title {
+  position: relative;
+  font-size: clamp(4rem, 16vw, 11rem);
+  font-weight: 900;
+  letter-spacing: 0.02em;
+  color: #ffffff;
+  text-shadow: 0 8px 32px rgba(0, 0, 0, 0.45);
+  animation: quem-art-pop 0.45s cubic-bezier(0.2, 1.6, 0.4, 1) both;
+}
+
+.quem-art-phrase {
+  position: relative;
+  font-size: clamp(1.4rem, 4vw, 2.6rem);
+  font-weight: 700;
+  color: #ffffff;
+  text-shadow: 0 4px 18px rgba(0, 0, 0, 0.45);
+  padding: 0 1rem;
+}
+
+@keyframes quem-art-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes quem-art-pop {
+  from { transform: scale(0.4) rotate(-4deg); opacity: 0; }
+  to { transform: scale(1) rotate(-2deg); opacity: 1; }
+}
