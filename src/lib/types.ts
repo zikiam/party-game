@@ -50,6 +50,10 @@ export type GameAction =
   | { type: 'senha-correct' }
   | { type: 'senha-skip' }
   | { type: 'senha-end' }
+  | { type: 'tabu-correct' }
+  | { type: 'tabu-skip' }
+  | { type: 'tabu-buzz' }
+  | { type: 'tabu-end' }
 
 export interface HostEvents {
   onPlayers: (players: Player[]) => void

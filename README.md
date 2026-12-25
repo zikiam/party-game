@@ -11,7 +11,7 @@ cada jogador é o controle** — sem instalar nada, é só escanear o QR Code.
    escolhe nome, avatar e cor, e entra. Quem não escanear pode abrir `/jogar`
    e digitar o código manualmente.
 3. Os jogadores aparecem na TV em tempo real. No lobby, o host escolhe o jogo
-   no menu (**Jogo da Forca**, **Jogo da Velha**, **Batalha Naval**, **Ludo**, **Quem sou eu?**, **Uno**, **Mega Senha** ou **Jogo da Memória**) e clica em iniciar.
+   no menu (**Jogo da Forca**, **Jogo da Velha**, **Batalha Naval**, **Ludo**, **Quem sou eu?**, **Uno**, **Mega Senha**, **O Mestre / Tabu** ou **Jogo da Memória**) e clica em iniciar.
    Na **Forca** é disputa, estilo Roda a Roda: a palavra é a mesma para
    todos, mas cada jogador tem o seu próprio boneco na TV. Acertar a letra
    mantém a vez; errar desenha uma parte no próprio boneco e passa a vez.
@@ -94,6 +94,18 @@ cada jogador é o controle** — sem instalar nada, é só escanear o QR Code.
    destaque e os botões Acertou!/Pular; o Adivinhador vê categoria e
    cronômetro; a outra dupla e espectadores aguardam com o placar. A
    senha só é enviada ao celular do Dica.
+   No **O Mestre / Tabu** (equipes 2x2 sorteadas; excedentes assistem),
+   banco de 60 cartas, cada uma com a palavra principal e 4 proibidas.
+   Turnos de 60 segundos alternados, Mestre alternando dentro da
+   equipe, 2 pulos por turno e meta de 15 pontos: acerto +1, TABU!
+   cancela a carta e tira 1 ponto da equipe do Mestre. A TV nunca
+   mostra a carta ativa: placar das equipes, Mestre da vez,
+   cronômetro, acertos/tabus/pulos do turno, histórico e arte grande
+   com som curto ao apertar ACERTOU/TABU. No celular, o Mestre e os
+   Fiscais adversários veem a carta completa (proibidas em vermelho
+   riscadas); o Fiscal tem o botão gigante TABU! (buzina); o
+   adivinhador só ouve as dicas. A carta só é enviada a Mestre e
+   Fiscais.
 
 ## Rodando localmente
 
@@ -154,4 +166,5 @@ src/
   game/quem.ts           lógica do Quem sou eu? (75 palavras)
   game/uno.ts            lógica do Uno (110 cartas, acúmulo, troca de mãos)
   game/senha.ts          lógica do Mega Senha 2x2 (72 senhas)
+  game/tabu.ts           lógica do Tabu (60 cartas, fiscal/buzina)
 ```

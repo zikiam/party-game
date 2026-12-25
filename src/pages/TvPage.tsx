@@ -64,6 +64,18 @@ import {
   type SenhaState,
 } from '../game/senha'
 import {
+  applyTabuBuzz,
+  applyTabuCorrect,
+  applyTabuEndTurn,
+  applyTabuSkip,
+  createTabuMatch,
+  fiscalIdsOf,
+  mestreIdOf,
+  toTabuPublicState,
+  TABU_TARGET_POINTS,
+  type TabuState,
+} from '../game/tabu'
+import {
   applyAnswerVote,
   applyEndRound,
   applyGuessVote,
@@ -125,7 +137,7 @@ const STATUS_LABEL: Record<ConnStatus, string> = {
   error: 'Erro de conexão',
 }
 
-type SelectedGame = 'forca' | 'velha' | 'memoria' | 'batalha' | 'ludo' | 'quem' | 'uno' | 'senha'
+type SelectedGame = 'forca' | 'velha' | 'memoria' | 'batalha' | 'ludo' | 'quem' | 'uno' | 'senha' | 'tabu'
 type AnyGameState =
   | HangmanState
   | TicTacToeState
@@ -135,6 +147,7 @@ type AnyGameState =
   | QuemState
   | UnoState
   | SenhaState
+  | TabuState
 
 const GAME_MENU: {
   id: SelectedGame
@@ -193,6 +206,13 @@ const GAME_MENU: {
     minPlayers: 4,
   },
   {
+    id: 'tabu',
+    emoji: '🚫',
+    name: 'O Mestre / Tabu',
+    description: 'Dicas sem falar as palavras proibidas',
+    minPlayers: 4,
+  },
+  {
     id: 'memoria',
     emoji: '🃏',
     name: 'Jogo da Memória',
@@ -239,7 +259,9 @@ export default function TvPage() {
                   ? toUnoPublicState(next)
                   : next.game === 'senha'
                     ? toSenhaPublicState(next)
-                    : next
+                    : next.game === 'tabu'
+                      ? toTabuPublicState(next)
+                      : next
         : null,
     )
     if (next?.game === 'batalha') {
@@ -264,6 +286,12 @@ export default function TvPage() {
       // A senha só vai para o celular do jogador Dica.
       for (const id of next.playerIds) {
         sessionRef.current?.sendGameTo(id, toSenhaPublicState(next, id))
+      }
+    }
+    if (next?.game === 'tabu') {
+      // A carta só vai para Mestre e Fiscais.
+      for (const id of next.playerIds) {
+        sessionRef.current?.sendGameTo(id, toTabuPublicState(next, id))
       }
     }
   }, [])
@@ -293,7 +321,17 @@ export default function TvPage() {
                     : action.type === 'pass-turn'
                       ? applyLudoPass(current, playerId, playersRef.current)
                       : null
-                : current.game === 'senha'
+                : current.game === 'tabu'
+                  ? action.type === 'tabu-correct'
+                    ? applyTabuCorrect(current, playerId, playersRef.current)
+                    : action.type === 'tabu-skip'
+                      ? applyTabuSkip(current, playerId, playersRef.current)
+                      : action.type === 'tabu-buzz'
+                        ? applyTabuBuzz(current, playerId, playersRef.current)
+                        : action.type === 'tabu-end'
+                          ? applyTabuEndTurn(current, playersRef.current)
+                          : null
+                  : current.game === 'senha'
                   ? action.type === 'senha-correct'
                     ? applySenhaCorrect(current, playerId, playersRef.current)
                     : action.type === 'senha-skip'
@@ -427,6 +465,11 @@ export default function TvPage() {
         sessionRef.current?.sendGameTo(id, toSenhaPublicState(current, id))
       }
     }
+    if (current?.game === 'tabu') {
+      for (const id of current.playerIds) {
+        sessionRef.current?.sendGameTo(id, toTabuPublicState(current, id))
+      }
+    }
     return merged
   }, [updateGame])
 
@@ -464,6 +507,8 @@ export default function TvPage() {
         (current.game === 'uno' &&
           current.playerIds.some((id) => botIds.has(id))) ||
         (current.game === 'senha' &&
+          current.playerIds.some((id) => botIds.has(id))) ||
+        (current.game === 'tabu' &&
           current.playerIds.some((id) => botIds.has(id))))
     ) {
       updateGame(null)
@@ -514,6 +559,24 @@ export default function TvPage() {
       if (isBot(current.currentPlayerId)) {
         handleAction(current.currentPlayerId, { type: 'pass-turn' })
       }
+      return
+    }
+    // Tabu: bot Mestre acerta/pula/encerra; bot Fiscal às vezes buzina.
+    if (current.game === 'tabu') {
+      if (current.phase !== 'playing') return
+      const isBot = (id: string) => botsRef.current.some((bot) => bot.id === id)
+      const fiscalBot = fiscalIdsOf(current).find(isBot)
+      const mestreId = mestreIdOf(current)
+      if (fiscalBot && Math.random() < 0.3) {
+        handleAction(fiscalBot, { type: 'tabu-buzz' })
+        return
+      }
+      if (!isBot(mestreId)) return
+      const roll = Math.random()
+      if (roll < 0.65) handleAction(mestreId, { type: 'tabu-correct' })
+      else if (roll < 0.85 && current.skipsLeft > 0)
+        handleAction(mestreId, { type: 'tabu-skip' })
+      else handleAction(mestreId, { type: 'tabu-end' })
       return
     }
     // Mega Senha: o bot Dica acerta, pula ou encerra o turno.
@@ -712,6 +775,48 @@ export default function TvPage() {
     return () => window.clearTimeout(timer)
   }, [game, updateGame])
 
+  // Tabu: cronômetro do turno e arte/som de ACERTOU/TABU.
+  const [tabuArtSeq, setTabuArtSeq] = useState(0)
+  useEffect(() => {
+    if (!game || game.game !== 'tabu' || game.phase !== 'playing') return
+    const timer = window.setTimeout(
+      () => {
+        const current = gameRef.current
+        if (!current || current.game !== 'tabu') return
+        const next = applyTabuEndTurn(current, playersRef.current, true)
+        if (next) updateGame(next)
+      },
+      Math.max(0, game.endsAt - Date.now()),
+    )
+    return () => window.clearTimeout(timer)
+  }, [game, updateGame])
+
+  useEffect(() => {
+    if (!game || game.game !== 'tabu' || !game.lastResult) return
+    setTabuArtSeq(game.lastResult.seq)
+    try {
+      const ctx = new window.AudioContext()
+      const osc = ctx.createOscillator()
+      const gain = ctx.createGain()
+      osc.connect(gain)
+      gain.connect(ctx.destination)
+      if (game.lastResult.kind === 'tabu') {
+        osc.type = 'square'
+        osc.frequency.value = 160
+      } else {
+        osc.type = 'sine'
+        osc.frequency.value = 880
+      }
+      gain.gain.value = 0.12
+      osc.start()
+      osc.stop(ctx.currentTime + 0.35)
+    } catch {
+      // Sem som se o navegador bloquear o áudio.
+    }
+    const timer = window.setTimeout(() => setTabuArtSeq(0), 2200)
+    return () => window.clearTimeout(timer)
+  }, [game])
+
   // Memória: cartas que não formaram par viram de volta após 1,5s.
   useEffect(() => {
     if (!game || game.game !== 'memoria') return
@@ -733,6 +838,17 @@ export default function TvPage() {
   }
 
   const startGame = () => {
+    if (selectedGame === 'tabu') {
+      const match = createTabuMatch({
+        round: 1,
+        players: playersRef.current,
+        scores: {},
+      })
+      if (!match) return
+      changeRoomState('started')
+      updateGame(match)
+      return
+    }
     if (selectedGame === 'senha') {
       const match = createSenhaMatch({
         round: 1,
@@ -848,6 +964,18 @@ export default function TvPage() {
         scores: current.scores,
         starterId,
         queue,
+      })
+      if (match) updateGame(match)
+      return
+    }
+    if (current.game === 'tabu') {
+      const matchPlayers = current.playerIds
+        .map((id) => playersRef.current.find((pl) => pl.id === id))
+        .filter((pl): pl is Player => Boolean(pl))
+      const match = createTabuMatch({
+        round: current.round + 1,
+        players: matchPlayers,
+        scores: current.scores,
       })
       if (match) updateGame(match)
       return
@@ -1082,6 +1210,11 @@ export default function TvPage() {
                   👀 Os 4 primeiros formam as duplas; os demais assistem pelo celular.
                 </p>
               )}
+              {selectedGame === 'tabu' && players.length > 4 && (
+                <p className="muted">
+                  👀 Os 4 primeiros formam as equipes; os demais assistem pelo celular.
+                </p>
+              )}
               {selectedGame === 'ludo' && players.length > 4 && (
                     <p className="muted center">
                       Os 4 primeiros jogam; os demais assistem.
@@ -1267,6 +1400,125 @@ export default function TvPage() {
                       <div className="btn-row">
                         <button className="btn btn-start" onClick={nextRound}>
                           Nova rodada →
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                ) : game.game === 'tabu' ? (
+                  <div className="tv-game-center">
+                    {game.lastResult && tabuArtSeq === game.lastResult.seq && (
+                      <div
+                        className={`quem-art ${
+                          game.lastResult.kind === 'correct'
+                            ? 'quem-art-sim'
+                            : 'quem-art-nao'
+                        }`}
+                        role="status"
+                      >
+                        <span className="quem-art-watermark" aria-hidden="true">
+                          {game.lastResult.kind === 'correct' ? '✓' : '✗'}
+                        </span>
+                        <span className="quem-art-title">
+                          {game.lastResult.kind === 'correct'
+                            ? 'ACERTOU! +1'
+                            : 'TABU! 🚨'}
+                        </span>
+                        <span className="quem-art-phrase">
+                          {game.lastResult.kind === 'correct'
+                            ? `Era "${game.lastResult.word}" — ponto da Equipe ${game.lastResult.team}!`
+                            : `${game.lastResult.playerName} buzinou! Era "${game.lastResult.word}" — Equipe ${game.lastResult.team} perde 1 ponto.`}
+                        </span>
+                      </div>
+                    )}
+                    <p className="game-category">
+                      🚫 O Mestre / Tabu · Meta: {TABU_TARGET_POINTS} pontos
+                    </p>
+                    {game.phase === 'playing' ? (
+                      <p className="turn-banner">
+                        {(() => {
+                          const mestre = players.find(
+                            (pl) => pl.id === mestreIdOf(game),
+                          )
+                          return `🎤 Equipe ${game.activeTeam} jogando — Mestre: ${mestre?.avatar ?? ''} ${mestre?.name ?? ''}`
+                        })()}
+                      </p>
+                    ) : (
+                      <p className="turn-banner">
+                        🏆 Equipe {game.winnerTeam} campeã do Tabu!
+                      </p>
+                    )}
+
+                    <div className="senha-teams">
+                      {(['A', 'B'] as const).map((team) => (
+                        <div
+                          key={team}
+                          className={`senha-team ${
+                            game.phase === 'playing' && game.activeTeam === team
+                              ? 'senha-team-active'
+                              : ''
+                          } ${game.winnerTeam === team ? 'senha-team-winner' : ''}`}
+                        >
+                          <strong>
+                            Equipe {team}
+                            {game.winnerTeam === team ? ' 🏆' : ''}
+                          </strong>
+                          <span className="senha-team-score">
+                            {game.teamScores[team]}
+                          </span>
+                          {game.teams[team].map((id) => {
+                            const player = players.find((pl) => pl.id === id)
+                            const isMestre =
+                              game.phase === 'playing' && mestreIdOf(game) === id
+                            return (
+                              <span key={id}>
+                                {player?.avatar} {player?.name ?? '—'}
+                                {isMestre ? ' 🎤 Mestre' : ''}
+                              </span>
+                            )
+                          })}
+                        </div>
+                      ))}
+                    </div>
+
+                    {game.phase === 'playing' && (
+                      <div className="senha-tv-info">
+                        <Countdown endsAt={game.endsAt} />
+                        <span>
+                          ✅ {game.turnCorrect} acerto(s) · 🚨 {game.turnTabus}{' '}
+                          tabu(s) · ⏭️ {game.skipsLeft} pulo(s) no turno
+                        </span>
+                      </div>
+                    )}
+
+                    {game.history.length > 0 && (
+                      <div className="senha-history" aria-label="Histórico">
+                        {game.history.slice(-8).map((entry, index) => (
+                          <span
+                            key={`${entry.word}-${index}`}
+                            className={`senha-history-item ${
+                              entry.result === 'correct'
+                                ? 'senha-history-correct'
+                                : 'senha-history-skipped'
+                            }`}
+                          >
+                            {entry.result === 'correct'
+                              ? '✅'
+                              : entry.result === 'tabu'
+                                ? '🚨'
+                                : entry.result === 'timeout'
+                                  ? '⏰'
+                                  : '⏭️'}{' '}
+                            {entry.word} (Equipe {entry.team})
+                          </span>
+                        ))}
+                      </div>
+                    )}
+
+                    <p className="game-message">{game.lastMessage}</p>
+                    {game.phase === 'round-over' && (
+                      <div className="btn-row">
+                        <button className="btn btn-start" onClick={nextRound}>
+                          Nova partida (sortear equipes) →
                         </button>
                       </div>
                     )}
@@ -1837,7 +2089,7 @@ export default function TvPage() {
                   </>
                 )}
 
-                {game.game !== 'forca' && game.game !== 'senha' && (
+                {game.game !== 'forca' && game.game !== 'senha' && game.game !== 'tabu' && (
                   <Scoreboard
                     players={players}
                     scores={game.scores}
@@ -1892,6 +2144,11 @@ export default function TvPage() {
                   ) ??
                   (isBot(game.currentPlayerId) ? game.currentPlayerId : undefined))
             return bots.find((bot) => bot.id === actor)?.name ?? null
+          }
+          if (game.game === 'tabu') {
+            if (game.phase !== 'playing') return null
+            const mestreId = mestreIdOf(game)
+            return bots.find((bot) => bot.id === mestreId)?.name ?? null
           }
           if (game.game === 'senha') {
             if (game.phase !== 'playing') return null
