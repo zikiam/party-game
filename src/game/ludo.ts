@@ -114,7 +114,15 @@ export function applyRoll(
     lastMessage: `🎲 ${player?.name ?? 'Jogador'} tirou ${dice}!`,
   }
   if (validMoves(rolled, playerId).length === 0) {
-    rolled.lastMessage = `🎲 ${player?.name ?? 'Jogador'} tirou ${dice} — sem jogada válida.`
+    // Sem nenhum peão para andar: a vez passa automaticamente.
+    const nextId = nextPlayerId(state, playerId)
+    const next = players.find((p) => p.id === nextId)
+    return {
+      ...rolled,
+      dice: null,
+      currentPlayerId: nextId,
+      lastMessage: `🎲 ${player?.name ?? 'Jogador'} tirou ${dice} — sem jogada válida, a vez passou automaticamente para ${next?.name ?? ''}.`,
+    }
   }
   return rolled
 }
@@ -196,7 +204,11 @@ export function applyMove(
     }
   }
 
-  const extraTurn = dice === 6
+  // Joga de novo ao tirar 6, ao capturar um peão adversário
+  // e ao levar um peão até o fim.
+  const captured = capturedNames.length > 0
+  const finishedPawn = to >= HOME_PROGRESS
+  const extraTurn = dice === 6 || captured || finishedPawn
   const nextId = extraTurn ? playerId : nextPlayerId(state, playerId)
   const next = players.find((p) => p.id === nextId)
 
@@ -215,7 +227,9 @@ export function applyMove(
     dice: null,
     currentPlayerId: nextId,
     lastMessage: extraTurn
-      ? `🎲 ${player?.name ?? 'Jogador'} tirou 6, ${action} e joga de novo!`
+      ? `${player?.name ?? 'Jogador'} ${action} e joga de novo! ${
+          dice === 6 ? '🎲' : captured ? '💥' : '🏁'
+        }`
       : `${player?.name ?? 'Jogador'} ${action}. Vez de ${next?.name ?? ''}.`,
   }
 }
