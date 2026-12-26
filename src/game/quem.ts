@@ -17,6 +17,9 @@ export const QUEM_CATEGORIES: { name: string; emoji: string; words: string[] }[]
       'Roberto Carlos', 'Ivete Sangalo', 'Anitta', 'Michel Teló', 'Luan Santana',
       'Paula Fernandes', 'Wesley Safadão', 'Claudia Leitte', 'Daniel', 'Leonardo',
       'Zezé Di Camargo', 'Sandy', 'Thiaguinho', 'Ludmilla', 'Gusttavo Lima',
+      'Michael Jackson', 'Beyoncé', 'Shakira', 'Madonna', 'Elvis Presley',
+      'Freddie Mercury', 'Adele', 'Ed Sheeran', 'Taylor Swift', 'Justin Bieber',
+      'Rihanna', 'Ariana Grande', 'Bob Marley', 'John Lennon', 'Celine Dion',
     ],
   },
   {
@@ -26,6 +29,9 @@ export const QUEM_CATEGORIES: { name: string; emoji: string; words: string[] }[]
       'Fernanda Montenegro', 'Tony Ramos', 'Glória Pires', 'Cauã Reymond', 'Paolla Oliveira',
       'Grazi Massafera', 'Selton Mello', 'Lázaro Ramos', 'Taís Araújo', 'Murilo Benício',
       'Giovanna Antonelli', 'Rodrigo Santoro', 'Ingrid Guimarães', 'Leandro Hassum', 'Fábio Porchat',
+      'Tom Cruise', 'Leonardo DiCaprio', 'Brad Pitt', 'Angelina Jolie', 'Julia Roberts',
+      'Will Smith', 'Dwayne Johnson', 'Jackie Chan', 'Bruce Lee', 'Marilyn Monroe',
+      'Charlie Chaplin', 'Mr. Bean', 'Arnold Schwarzenegger', 'Sylvester Stallone', 'Meryl Streep',
     ],
   },
   {
@@ -35,6 +41,9 @@ export const QUEM_CATEGORIES: { name: string; emoji: string; words: string[] }[]
       'Pelé', 'Neymar', 'Marta', 'Ronaldinho Gaúcho', 'Ronaldo Fenômeno',
       'Ayrton Senna', 'Rebeca Andrade', 'Gabriel Medina', 'Zico', 'Romário',
       'Vini Jr', 'Hortência', 'Oscar Schmidt', 'Daiane dos Santos', 'Falcão do Futsal',
+      'Lionel Messi', 'Cristiano Ronaldo', 'Michael Jordan', 'Usain Bolt', 'Serena Williams',
+      'Muhammad Ali', 'Mike Tyson', 'Lewis Hamilton', 'Tiger Woods', 'Simone Biles',
+      'Kaká', 'Cafu', 'Guga Kuerten', 'Anderson Silva', 'Ronda Rousey',
     ],
   },
   {
@@ -44,6 +53,9 @@ export const QUEM_CATEGORIES: { name: string; emoji: string; words: string[] }[]
       'Mickey Mouse', 'Homem-Aranha', 'Batman', 'Super-Homem', 'Mulher-Maravilha',
       'Bob Esponja', 'Chaves', 'Chapolin', 'Mônica', 'Cebolinha',
       'Saci-Pererê', 'Papai Noel', 'Hulk', 'Elsa do Frozen', 'Shrek',
+      'Pikachu', 'Mario Bros', 'Sonic', 'Harry Potter', 'Darth Vader',
+      'Coringa', 'Pato Donald', 'Pernalonga', 'Scooby-Doo', 'Homem de Ferro',
+      'Capitão América', 'Thor', 'Cinderela', 'Branca de Neve', 'Homer Simpson',
     ],
   },
   {
@@ -53,6 +65,9 @@ export const QUEM_CATEGORIES: { name: string; emoji: string; words: string[] }[]
       'Silvio Santos', 'Faustão', 'Ana Maria Braga', 'Luciano Huck', 'Xuxa',
       'Eliana', 'Rodrigo Faro', 'Serginho Groisman', 'Pedro Bial', 'Fátima Bernardes',
       'William Bonner', 'Ratinho', 'Marcos Mion', 'Angélica', 'Maisa',
+      'Whindersson Nunes', 'Tiririca', 'Renato Aragão', 'Jô Soares', 'Danilo Gentili',
+      'Tatá Werneck', 'Paulo Gustavo', 'Mussum', 'Chico Anysio', 'Oprah Winfrey',
+      'Galvão Bueno', 'Casimiro', 'Felipe Neto', 'Virginia Fonseca', 'Carlinhos Maia',
     ],
   },
 ]
@@ -93,6 +108,8 @@ export interface QuemState {
   winnerId: string | null
   lastMessage: string
   lastResult: QuemResult | null
+  /** Nomes já sorteados nas rodadas anteriores (não repete). */
+  usedWords: string[]
 }
 
 export interface QuemPublicState {
@@ -129,17 +146,20 @@ export function createQuemMatch(options: {
   players: Player[]
   scores: Record<string, number>
   starterId: string | null
-  previousCategory?: string | null
+  usedWords?: string[]
 }): QuemState | null {
   const players = options.players
   if (players.length < 2) return null
-  const categories = QUEM_CATEGORIES.filter(
-    (category) => category.name !== options.previousCategory,
-  )
-  const category = categories[Math.floor(Math.random() * categories.length)]
-  const deck = shuffle(category.words)
+  // Sorteio misturado de todo o banco, sem dica de categoria e sem
+  // repetir nomes das rodadas anteriores (até o banco quase esgotar).
+  const allWords = QUEM_CATEGORIES.flatMap((category) => category.words)
+  const used = options.usedWords ?? []
+  let pool = allWords.filter((word) => !used.includes(word))
+  if (pool.length < players.length) pool = allWords
+  const deck = shuffle(pool)
+  const drawn = deck.slice(0, players.length)
   const words = Object.fromEntries(
-    players.map((player, index) => [player.id, deck[index % deck.length]]),
+    players.map((player, index) => [player.id, drawn[index]]),
   )
   const starter =
     players.find((p) => p.id === options.starterId) ?? players[0]
@@ -147,8 +167,8 @@ export function createQuemMatch(options: {
     game: 'quem',
     round: options.round,
     phase: 'playing',
-    category: category.name,
-    categoryEmoji: category.emoji,
+    category: 'Pessoas famosas',
+    categoryEmoji: '🌟',
     playerIds: players.map((p) => p.id),
     words,
     currentPlayerId: starter.id,
@@ -160,7 +180,8 @@ export function createQuemMatch(options: {
     scores: { ...options.scores },
     winnerId: null,
     lastResult: null,
-    lastMessage: `Rodada ${options.round}! ${category.emoji} Categoria: ${category.name}. Vez de ${starter.name} perguntar.`,
+    usedWords: [...used, ...drawn],
+    lastMessage: `Rodada ${options.round}! 🌟 Nomes sorteados. Vez de ${starter.name} perguntar.`,
   }
 }
 
@@ -272,6 +293,7 @@ export function applyStartGuess(
     phase: 'guessing',
     guesserId: playerId,
     guessVotes: {},
+    lastResult: null,
     lastMessage: `🎯 ${player?.name ?? 'Jogador'} vai chutar! Mesa, ele acertou?`,
   }
 }
@@ -325,9 +347,12 @@ export function applyGuessVote(
   }
 
   const guessedIds = [...state.guessedIds, state.guesserId]
+  // Pontos pela ordem de acerto: com N jogadores, o 1º ganha N-1,
+  // o 2º N-2, ..., o último 0.
+  const points = state.playerIds.length - 1 - state.guessedIds.length
   const scores = {
     ...state.scores,
-    [state.guesserId]: (state.scores[state.guesserId] ?? 0) + 1,
+    [state.guesserId]: (state.scores[state.guesserId] ?? 0) + points,
   }
   if (guessedIds.length === state.playerIds.length) {
     const best = Math.max(...state.playerIds.map((id) => scores[id] ?? 0))
@@ -349,7 +374,7 @@ export function applyGuessVote(
         playerName: guesser?.name ?? 'Jogador',
         word,
       },
-      lastMessage: `🎉 ${guesser?.name ?? 'Jogador'} é ${word}! Todos descobriram quem são!`,
+      lastMessage: `🎉 ${guesser?.name ?? 'Jogador'} é ${word}! +${points} ponto(s). Todos descobriram quem são!`,
     }
   }
   const nextId = nextActiveId(state, state.guesserId, guessedIds)
@@ -371,7 +396,7 @@ export function applyGuessVote(
       playerName: guesser?.name ?? 'Jogador',
       word,
     },
-    lastMessage: `✅ ${guesser?.name ?? 'Jogador'} é ${word}! +1 ponto. Vez de ${next?.name ?? ''} perguntar.`,
+    lastMessage: `✅ ${guesser?.name ?? 'Jogador'} é ${word}! +${points} ponto(s). Vez de ${next?.name ?? ''} perguntar.`,
   }
 }
 

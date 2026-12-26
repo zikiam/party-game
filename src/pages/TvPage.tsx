@@ -240,6 +240,8 @@ export default function TvPage() {
   const ludoHomeCountRef = useRef(0)
   const [confettiBurst, setConfettiBurst] = useState(0)
   const [quemArtSeq, setQuemArtSeq] = useState(0)
+  const quemArtShownRef = useRef(0)
+  const tabuArtShownRef = useRef(0)
   const gameRef = useRef<AnyGameState | null>(null)
   const menuRef = useRef<HTMLDivElement | null>(null)
 
@@ -755,6 +757,8 @@ export default function TvPage() {
   // Quem sou eu?: arte grande do resultado (SIM/NÃO/TALVEZ, ACERTOU/ERROU).
   useEffect(() => {
     if (!game || game.game !== 'quem' || !game.lastResult) return
+    if (quemArtShownRef.current === game.lastResult.seq) return
+    quemArtShownRef.current = game.lastResult.seq
     setQuemArtSeq(game.lastResult.seq)
     const timer = window.setTimeout(() => setQuemArtSeq(0), 3000)
     return () => window.clearTimeout(timer)
@@ -794,6 +798,8 @@ export default function TvPage() {
 
   useEffect(() => {
     if (!game || game.game !== 'tabu' || !game.lastResult) return
+    if (tabuArtShownRef.current === game.lastResult.seq) return
+    tabuArtShownRef.current = game.lastResult.seq
     setTabuArtSeq(game.lastResult.seq)
     try {
       const ctx = new window.AudioContext()
@@ -1019,7 +1025,7 @@ export default function TvPage() {
         scores: current.scores,
         starterId:
           current.playerIds[(starterIndex + 1) % current.playerIds.length],
-        previousCategory: current.category,
+        usedWords: current.usedWords,
       })
       if (match) updateGame(match)
       return
@@ -1699,8 +1705,7 @@ export default function TvPage() {
                       </div>
                     )}
                     <p className="game-category">
-                      🤔 Quem sou eu? · Rodada {game.round} · {game.categoryEmoji}{' '}
-                      {game.category}
+                      🤔 Quem sou eu? · Rodada {game.round}
                     </p>
                     {game.phase === 'guessing' ? (
                       <p className="turn-banner">

@@ -21,10 +21,7 @@ export default function QuemPhone({ game, players, myId, onAction }: Props) {
 
   return (
     <div className="hangman-phone">
-      <p className="game-category">
-        🤔 Quem sou eu? · Rodada {game.round} · {game.categoryEmoji}{' '}
-        {game.category}
-      </p>
+      <p className="game-category">🤔 Quem sou eu? · Rodada {game.round}</p>
 
       {over ? (
         <p className="phone-big">Revelação final na TV! 🎉</p>
