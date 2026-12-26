@@ -108,5 +108,6 @@ export function isValidRoomCode(code: string): boolean {
 
 export function joinUrl(code: string): string {
   const base = import.meta.env.BASE_URL || '/'
-  return `${window.location.origin}${base}jogar/?sala=${code}`
+  // &v= fura o cache do celular a cada versão nova do site.
+  return `${window.location.origin}${base}jogar/?sala=${code}&v=20261226`
 }
