@@ -76,6 +76,15 @@ import {
   type TabuState,
 } from '../game/tabu'
 import {
+  applyPerfilGuess,
+  applyPerfilNextHint,
+  applyPerfilValidate,
+  createPerfilRound,
+  toPerfilPublicState,
+  PERFIL_TOTAL_ROUNDS,
+  type PerfilState,
+} from '../game/perfil'
+import {
   applyAnswerVote,
   applyEndRound,
   applyGuessVote,
@@ -137,7 +146,7 @@ const STATUS_LABEL: Record<ConnStatus, string> = {
   error: 'Erro de conexão',
 }
 
-type SelectedGame = 'forca' | 'velha' | 'memoria' | 'batalha' | 'ludo' | 'quem' | 'uno' | 'senha' | 'tabu'
+type SelectedGame = 'forca' | 'velha' | 'memoria' | 'batalha' | 'ludo' | 'quem' | 'uno' | 'senha' | 'tabu' | 'perfil'
 type AnyGameState =
   | HangmanState
   | TicTacToeState
@@ -148,6 +157,7 @@ type AnyGameState =
   | UnoState
   | SenhaState
   | TabuState
+  | PerfilState
 
 const GAME_MENU: {
   id: SelectedGame
@@ -213,6 +223,13 @@ const GAME_MENU: {
     minPlayers: 4,
   },
   {
+    id: 'perfil',
+    emoji: '🃏',
+    name: 'Perfil / Dicas',
+    description: 'Dicas em cascata: acerte cedo, ganhe mais',
+    minPlayers: 2,
+  },
+  {
     id: 'memoria',
     emoji: '🃏',
     name: 'Jogo da Memória',
@@ -264,7 +281,9 @@ export default function TvPage() {
                     ? toSenhaPublicState(next)
                     : next.game === 'tabu'
                       ? toTabuPublicState(next)
-                      : next
+                      : next.game === 'perfil'
+                        ? toPerfilPublicState(next)
+                        : next
         : null,
     )
     if (next?.game === 'batalha') {
@@ -324,7 +343,11 @@ export default function TvPage() {
                     : action.type === 'pass-turn'
                       ? applyLudoPass(current, playerId, playersRef.current)
                       : null
-                : current.game === 'tabu'
+                : current.game === 'perfil'
+                  ? action.type === 'perfil-guess'
+                    ? applyPerfilGuess(current, playerId, action.text, playersRef.current)
+                    : null
+                  : current.game === 'tabu'
                   ? action.type === 'tabu-correct'
                     ? applyTabuCorrect(current, playerId, playersRef.current)
                     : action.type === 'tabu-skip'
@@ -512,6 +535,8 @@ export default function TvPage() {
         (current.game === 'senha' &&
           current.playerIds.some((id) => botIds.has(id))) ||
         (current.game === 'tabu' &&
+          current.playerIds.some((id) => botIds.has(id))) ||
+        (current.game === 'perfil' &&
           current.playerIds.some((id) => botIds.has(id))))
     ) {
       updateGame(null)
@@ -561,6 +586,31 @@ export default function TvPage() {
       }
       if (isBot(current.currentPlayerId)) {
         handleAction(current.currentPlayerId, { type: 'pass-turn' })
+      }
+      return
+    }
+    // Perfil: bot chuta (às vezes acerta), avança dica ou o host resolve.
+    if (current.game === 'perfil') {
+      const isBot = (id: string) => botsRef.current.some((bot) => bot.id === id)
+      if (current.phase === 'validating') {
+        // Host rejeita chute que não bateu exato.
+        const next = applyPerfilValidate(current, false, playersRef.current)
+        if (next) updateGame(next)
+        return
+      }
+      if (current.phase !== 'playing') return
+      const botId = current.playerIds.find(
+        (id) => isBot(id) && !current.blockedIds.includes(id),
+      )
+      if (!botId) return
+      const roll = Math.random()
+      if (roll < 0.35) {
+        const next = applyPerfilNextHint(current, playersRef.current)
+        if (next) updateGame(next)
+      } else if (roll < 0.6) {
+        handleAction(botId, { type: 'perfil-guess', text: current.card.answer })
+      } else {
+        handleAction(botId, { type: 'perfil-guess', text: 'Não sei' })
       }
       return
     }
@@ -824,6 +874,21 @@ export default function TvPage() {
     return () => window.clearTimeout(timer)
   }, [game])
 
+  // Perfil: próxima dica automática a cada 10s.
+  useEffect(() => {
+    if (!game || game.game !== 'perfil' || game.phase !== 'playing') return
+    const timer = window.setTimeout(
+      () => {
+        const current = gameRef.current
+        if (!current || current.game !== 'perfil') return
+        const next = applyPerfilNextHint(current, playersRef.current)
+        if (next) updateGame(next)
+      },
+      Math.max(0, game.endsAt - Date.now()),
+    )
+    return () => window.clearTimeout(timer)
+  }, [game, updateGame])
+
   // Memória: cartas que não formaram par viram de volta após 1,5s.
   useEffect(() => {
     if (!game || game.game !== 'memoria') return
@@ -845,6 +910,17 @@ export default function TvPage() {
   }
 
   const startGame = () => {
+    if (selectedGame === 'perfil') {
+      const match = createPerfilRound({
+        round: 1,
+        players: playersRef.current,
+        scores: {},
+      })
+      if (!match) return
+      changeRoomState('started')
+      updateGame(match)
+      return
+    }
     if (selectedGame === 'tabu') {
       const match = createTabuMatch({
         round: 1,
@@ -971,6 +1047,19 @@ export default function TvPage() {
         scores: current.scores,
         starterId,
         queue,
+      })
+      if (match) updateGame(match)
+      return
+    }
+    if (current.game === 'perfil') {
+      const matchPlayers = current.playerIds
+        .map((id) => playersRef.current.find((pl) => pl.id === id))
+        .filter((pl): pl is Player => Boolean(pl))
+      const match = createPerfilRound({
+        round: current.phase === 'finished' ? 1 : current.round + 1,
+        players: matchPlayers,
+        scores: current.phase === 'finished' ? {} : current.scores,
+        usedAnswers: current.phase === 'finished' ? [] : current.usedAnswers,
       })
       if (match) updateGame(match)
       return
@@ -1435,6 +1524,126 @@ export default function TvPage() {
                       <div className="btn-row">
                         <button className="btn btn-start" onClick={nextRound}>
                           Nova rodada →
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                ) : game.game === 'perfil' ? (
+                  <div className="tv-game-center">
+                    <p className="game-category">
+                      🃏 Perfil / Dicas em Cascata · Rodada {game.round}/
+                      {PERFIL_TOTAL_ROUNDS} · {game.card.categoryEmoji}{' '}
+                      {game.card.category}
+                    </p>
+                    {game.phase === 'playing' && (
+                      <div className="senha-tv-info">
+                        <Countdown endsAt={game.endsAt} />
+                        <span>
+                          💡 {game.hintsRevealed}/5 dicas · vale{' '}
+                          {6 - game.hintsRevealed} ponto(s)
+                        </span>
+                        <button
+                          type="button"
+                          className="btn btn-ghost"
+                          onClick={() => {
+                            const next = applyPerfilNextHint(game, players)
+                            if (next) updateGame(next)
+                          }}
+                        >
+                          Próxima Dica ⏭️
+                        </button>
+                      </div>
+                    )}
+
+                    <ol className="perfil-hints">
+                      {game.card.hints
+                        .slice(0, game.hintsRevealed)
+                        .map((hint, index) => (
+                          <li key={index} className="perfil-hint">
+                            <strong>Dica {index + 1}</strong> ({5 - index} pts)
+                            — {hint}
+                          </li>
+                        ))}
+                    </ol>
+
+                    {game.phase === 'validating' && game.pendingGuess && (
+                      <div className="perfil-validate">
+                        <p className="phone-big">
+                          🤔{' '}
+                          {players.find(
+                            (pl) => pl.id === game.pendingGuess?.playerId,
+                          )?.name ?? 'Jogador'}{' '}
+                          chutou: “{game.pendingGuess.text}”
+                        </p>
+                        <div className="btn-row">
+                          <button
+                            type="button"
+                            className="btn btn-start btn-big"
+                            onClick={() => {
+                              const next = applyPerfilValidate(game, true, players)
+                              if (next) updateGame(next)
+                            }}
+                          >
+                            ✅ Aceitar Chute
+                          </button>
+                          <button
+                            type="button"
+                            className="btn tabu-buzz"
+                            onClick={() => {
+                              const next = applyPerfilValidate(game, false, players)
+                              if (next) updateGame(next)
+                            }}
+                          >
+                            ❌ Rejeitar (Bloqueia jogador)
+                          </button>
+                        </div>
+                      </div>
+                    )}
+
+                    {(game.phase === 'round-over' ||
+                      game.phase === 'finished') && (
+                      <p className="turn-banner">
+                        🎉 Era: {game.card.answer}!
+                        {game.roundWinnerId
+                          ? ` ${players.find((pl) => pl.id === game.roundWinnerId)?.name ?? ''} levou +${game.roundPoints}.`
+                          : ' Ninguém pontuou.'}
+                      </p>
+                    )}
+
+                    <div className="perfil-ranking">
+                      {[...game.playerIds]
+                        .sort(
+                          (a, b) =>
+                            (game.scores[b] ?? 0) - (game.scores[a] ?? 0),
+                        )
+                        .map((id, index) => {
+                          const player = players.find((pl) => pl.id === id)
+                          return (
+                            <span
+                              key={id}
+                              className={`senha-history-item ${
+                                game.blockedIds.includes(id)
+                                  ? 'senha-history-skipped'
+                                  : ''
+                              }`}
+                            >
+                              {index + 1}º {player?.avatar} {player?.name} —{' '}
+                              {game.scores[id] ?? 0} pts
+                              {game.blockedIds.includes(id) ? ' 🚫' : ''}
+                              {game.winnerId === id ? ' 🏆' : ''}
+                            </span>
+                          )
+                        })}
+                    </div>
+
+                    <p className="game-message">{game.lastMessage}</p>
+                    {(game.phase === 'round-over' ||
+                      game.phase === 'finished') && (
+                      <div className="btn-row">
+                        <button className="btn btn-start" onClick={nextRound}>
+                          {game.phase === 'finished'
+                            ? 'Nova partida →'
+                            : 'Próxima rodada →'}
                         </button>
                       </div>
                     )}
@@ -2123,7 +2332,7 @@ export default function TvPage() {
                   </>
                 )}
 
-                {game.game !== 'forca' && game.game !== 'senha' && game.game !== 'tabu' && (
+                {game.game !== 'forca' && game.game !== 'senha' && game.game !== 'tabu' && game.game !== 'perfil' && (
                   <Scoreboard
                     players={players}
                     scores={game.scores}
@@ -2178,6 +2387,14 @@ export default function TvPage() {
                   ) ??
                   (isBot(game.currentPlayerId) ? game.currentPlayerId : undefined))
             return bots.find((bot) => bot.id === actor)?.name ?? null
+          }
+          if (game.game === 'perfil') {
+            if (game.phase !== 'playing' && game.phase !== 'validating') return null
+            const botId = game.playerIds.find(
+              (id) =>
+                bots.some((bot) => bot.id === id) && !game.blockedIds.includes(id),
+            )
+            return bots.find((bot) => bot.id === botId)?.name ?? 'Host'
           }
           if (game.game === 'tabu') {
             if (game.phase !== 'playing') return null

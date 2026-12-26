@@ -9,6 +9,7 @@ import { isQuemPublicState, type QuemPublicState } from '../game/quem'
 import { isUnoPublicState, type UnoPublicState } from '../game/uno'
 import { isSenhaPublicState, type SenhaPublicState } from '../game/senha'
 import { isTabuPublicState, type TabuPublicState } from '../game/tabu'
+import { isPerfilPublicState, type PerfilPublicState } from '../game/perfil'
 import {
   isHangmanPublicState,
   type HangmanPublicState,
@@ -29,6 +30,7 @@ import QuemPhone from './QuemPhone'
 import UnoPhone from './UnoPhone'
 import SenhaPhone from './SenhaPhone'
 import TabuPhone from './TabuPhone'
+import PerfilPhone from './PerfilPhone'
 import MemoryPhone from './MemoryPhone'
 import TicTacToePhone from './TicTacToePhone'
 import {
@@ -87,7 +89,7 @@ export default function PlayerPage() {
   const [status, setStatus] = useState<ConnStatus>('connecting')
   const [roomState, setRoomState] = useState<RoomState>('lobby')
   const [players, setPlayers] = useState<Player[]>([])
-  const [game, setGame] = useState<HangmanPublicState | TicTacToePublicState | MemoryPublicState | BattleshipPublicState | LudoState | QuemPublicState | UnoPublicState | SenhaPublicState | TabuPublicState | null>(null)
+  const [game, setGame] = useState<HangmanPublicState | TicTacToePublicState | MemoryPublicState | BattleshipPublicState | LudoState | QuemPublicState | UnoPublicState | SenhaPublicState | TabuPublicState | PerfilPublicState | null>(null)
   const [myId, setMyId] = useState('')
   const [formError, setFormError] = useState('')
   const sessionRef = useRef<PlayerSession | null>(null)
@@ -145,7 +147,8 @@ export default function PlayerPage() {
             isQuemPublicState(value) ||
             isUnoPublicState(value) ||
             isSenhaPublicState(value) ||
-            isTabuPublicState(value)
+            isTabuPublicState(value) ||
+            isPerfilPublicState(value)
             ? value
             : null,
         )
@@ -264,6 +267,15 @@ export default function PlayerPage() {
 
           {status === 'online' && roomState === 'started' && game?.game === 'tabu' && (
             <TabuPhone
+              game={game}
+              players={players}
+              myId={myId}
+              onAction={(action) => sessionRef.current?.sendAction(action)}
+            />
+          )}
+
+          {status === 'online' && roomState === 'started' && game?.game === 'perfil' && (
+            <PerfilPhone
               game={game}
               players={players}
               myId={myId}

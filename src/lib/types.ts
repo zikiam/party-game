@@ -54,6 +54,7 @@ export type GameAction =
   | { type: 'tabu-skip' }
   | { type: 'tabu-buzz' }
   | { type: 'tabu-end' }
+  | { type: 'perfil-guess'; text: string }
 
 export interface HostEvents {
   onPlayers: (players: Player[]) => void
@@ -109,5 +110,5 @@ export function isValidRoomCode(code: string): boolean {
 export function joinUrl(code: string): string {
   const base = import.meta.env.BASE_URL || '/'
   // &v= fura o cache do celular a cada versão nova do site.
-  return `${window.location.origin}${base}jogar/?sala=${code}&v=20261226`
+  return `${window.location.origin}${base}jogar/?sala=${code}&v=20261226b`
 }
