@@ -243,8 +243,23 @@ export default function SerpentesBoard({
         const { x, y } = cellCenter(pos)
         const group = byPosition.get(pos) ?? [player]
         const idx = group.indexOf(player)
-        const offsetX = (idx - (group.length - 1) / 2) * 34
-        const offsetY = group.length > 3 ? (idx % 2 === 0 ? -14 : 14) : 0
+        const offsets: [number, number][] =
+          group.length === 1
+            ? [[0, 0]]
+            : group.length === 2
+              ? [
+                  [-19, 0],
+                  [19, 0],
+                ]
+              : [
+                  [-19, -15],
+                  [19, -15],
+                  [-19, 17],
+                  [19, 17],
+                  [0, 1],
+                  [0, -30],
+                ]
+        const [offsetX, offsetY] = offsets[idx] ?? [0, 0]
         const isCurrent = player.id === currentPlayerId
         return (
           <g

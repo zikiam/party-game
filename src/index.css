@@ -2415,7 +2415,7 @@ button.uno-card { cursor: pointer; transition: transform 0.15s ease, filter 0.15
 }
 
 .serpentes-board {
-  width: min(860px, 94vw);
+  width: min(780px, 94vw);
   height: auto;
   border-radius: 16px;
   border: 3px solid var(--card-border);
@@ -2444,15 +2444,15 @@ button.uno-card { cursor: pointer; transition: transform 0.15s ease, filter 0.15
 }
 
 .serpentes-cell-number {
-  font-size: 15px;
-  fill: rgba(91, 70, 54, 0.75);
+  font-size: 17px;
+  fill: rgba(91, 70, 54, 0.9);
   font-weight: 800;
   text-anchor: middle;
 }
 
 .serpentes-arrow {
-  font-size: 20px;
-  fill: rgba(91, 70, 54, 0.4);
+  font-size: 27px;
+  fill: rgba(91, 70, 54, 0.65);
   text-anchor: middle;
 }
 
