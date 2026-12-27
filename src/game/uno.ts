@@ -5,7 +5,8 @@ import type { Player } from '../lib/types'
  * "Trocar as Mãos". +2/+4 acumulam: o próximo pode empilhar outro +2/+4,
  * exceto que um +2 só acumula sobre um +4 se a cor ativa for a cor do +2.
  * Quem não acumula compra o total e continua na vez: pode jogar uma
- * carta ou passar. Sem carta jogável, compra 1 e escolhe jogar ou
+ * carta, ou comprar mais 1 carta para aí poder passar. Sem carta
+ * jogável, compra 1 e escolhe jogar ou
  * passar; comprar é opção em toda rodada e o passar só habilita
  * depois de comprar uma carta nesta vez.
  * Quem fica com 1 carta precisa marcar UNO (botão só com 1 carta);
@@ -548,7 +549,8 @@ export function applyUnoDraw(
   const name = player?.name ?? 'Jogador'
 
   if (state.pendingDraw > 0) {
-    // Compra o acumulado e CONTINUA na vez: pode jogar ou passar.
+    // Compra o acumulado e CONTINUA na vez: pode jogar uma carta, ou
+    // comprar mais 1 carta para só então poder passar.
     const { drawn, deck, discard } = drawCards(state, state.pendingDraw)
     const hands = {
       ...state.hands,
@@ -561,9 +563,9 @@ export function applyUnoDraw(
       discard,
       pendingDraw: 0,
       pendingKind: null,
-      drawnCardId: drawn[0]?.id ?? 'acumulado',
+      drawnCardId: null,
       unoCalledIds: pruneUnoCalled(hands, state.unoCalledIds),
-      lastMessage: `${name} comprou ${drawn.length} cartas do acumulado e continua na vez: pode jogar uma carta ou passar.`,
+      lastMessage: `${name} comprou ${drawn.length} cartas do acumulado e continua na vez: pode jogar uma carta, ou comprar 1 carta para poder passar.`,
     }
   }
 
