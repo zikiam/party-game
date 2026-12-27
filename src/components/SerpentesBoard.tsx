@@ -58,7 +58,7 @@ export default function SerpentesBoard({
             )}
             {position === 100 && (
               <text x={x} y={y + 4.2} className="serpentes-cell-label">
-                Chegada 🏁
+                Chegada
               </text>
             )}
           </g>
