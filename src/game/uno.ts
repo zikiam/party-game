@@ -8,7 +8,9 @@ import type { Player } from '../lib/types'
  * carta ou passar. Sem carta jogável, compra 1 e escolhe jogar ou
  * passar; comprar é opção em toda rodada e o passar só habilita
  * depois de comprar uma carta nesta vez.
- * Quem fica com 1 carta precisa marcar UNO; se esquecer, compra +2.
+ * Quem fica com 1 carta precisa marcar UNO (botão só com 1 carta);
+ * a punição de +2 só cai se o próximo jogador terminar a jogada e
+ * o UNO ainda não tiver sido marcado.
  * Trocar as Mãos: escolhe
  * a cor ativa e um jogador para trocar de mão inteira.
  */
@@ -132,8 +134,11 @@ export interface UnoState {
   pendingKind: 'draw2' | 'draw4' | null
   /** Já comprou nesta vez (acumulado ou +1): pode jogar ou passar. */
   drawnCardId: string | null
-  /** Quem já marcou UNO (com 2 cartas preparando ou com 1 carta). */
+  /** Quem já marcou UNO estando com 1 carta. */
   unoCalledIds: string[]
+  /** Quem está com 1 carta sem marcar, aguardando o próximo terminar. */
+  unoRisks: { playerId: string; afterPlayerId: string; createdSeq: number }[]
+  turnSeq: number
   /** Última marcação de UNO, para a arte na TV (seq evita repetir). */
   unoCallArt: { seq: number; playerId: string } | null
   scores: Record<string, number>
@@ -158,6 +163,7 @@ export interface UnoPublicState {
   pendingKind: 'draw2' | 'draw4' | null
   drawnCardId: string | null
   unoCalledIds: string[]
+  unoRisks: { playerId: string; afterPlayerId: string; createdSeq: number }[]
   unoCallArt: { seq: number; playerId: string } | null
   scores: Record<string, number>
   winnerId: string | null
@@ -199,6 +205,8 @@ export function createUnoMatch(options: {
     pendingKind: null,
     drawnCardId: null,
     unoCalledIds: [],
+    unoRisks: [],
+    turnSeq: 0,
     unoCallArt: null,
     scores: { ...options.scores },
     winnerId: null,
@@ -226,6 +234,7 @@ export function toUnoPublicState(state: UnoState, viewerId?: string): UnoPublicS
     drawnCardId:
       viewerId === state.currentPlayerId ? state.drawnCardId : null,
     unoCalledIds: state.unoCalledIds,
+    unoRisks: state.unoRisks,
     unoCallArt: state.unoCallArt,
     scores: state.scores,
     winnerId: state.winnerId,
@@ -290,37 +299,76 @@ function pruneUnoCalled(
   hands: Record<string, UnoCard[]>,
   called: string[],
 ): string[] {
-  return called.filter((id) => (hands[id]?.length ?? 99) <= 2)
+  return called.filter((id) => hands[id]?.length === 1)
 }
 
-/** Penalidade: terminou a vez com 1 carta sem marcar UNO, compra +2. */
-function unoPenalty(
+/**
+ * Fim de uma jogada: resolve riscos de UNO cujo prazo era este jogador
+ * terminar a jogada (punição +2 se ainda não marcou) e registra novos
+ * riscos de quem ficou com 1 carta sem marcar.
+ */
+function endTurnUno(
   state: UnoState,
-  hands: Record<string, UnoCard[]>,
-  playerId: string,
-  name: string,
+  handsIn: Record<string, UnoCard[]>,
+  actorId: string,
+  nextId: string,
+  players: Player[],
 ): {
   hands: Record<string, UnoCard[]>
   deck: UnoCard[]
   discard: UnoCard[]
   unoCalledIds: string[]
+  unoRisks: UnoState['unoRisks']
+  turnSeq: number
   note: string
 } {
+  const seq = state.turnSeq + 1
+  let hands = handsIn
+  let deck = state.deck
+  let discard = state.discard
+  let note = ''
   const called = pruneUnoCalled(hands, state.unoCalledIds)
-  if (hands[playerId]?.length !== 1 || called.includes(playerId)) {
-    return { hands, deck: state.deck, discard: state.discard, unoCalledIds: called, note: '' }
+  let risks = state.unoRisks.filter(
+    (risk) => hands[risk.playerId]?.length === 1 && !called.includes(risk.playerId),
+  )
+  const due = risks.filter(
+    (risk) => risk.afterPlayerId === actorId && risk.createdSeq < seq,
+  )
+  for (const risk of due) {
+    const { drawn, deck: nextDeck, discard: nextDiscard } = drawCards(
+      { ...state, deck, discard },
+      2,
+    )
+    deck = nextDeck
+    discard = nextDiscard
+    hands = {
+      ...hands,
+      [risk.playerId]: [...hands[risk.playerId], ...drawn],
+    }
+    const name =
+      players.find((p) => p.id === risk.playerId)?.name ?? 'Jogador'
+    note += ` 😱 ${name} não marcou UNO e comprou +${drawn.length} cartas!`
   }
-  const { drawn, deck, discard } = drawCards(state, 2)
-  const nextHands = {
-    ...hands,
-    [playerId]: [...hands[playerId], ...drawn],
+  risks = risks.filter((risk) => !due.includes(risk))
+  // Novos riscos: quem está com 1 carta sem marcar (quem jogou, alvo de
+  // troca etc.) tem até o próximo jogador terminar a jogada para marcar.
+  for (const id of state.playerIds) {
+    if (
+      hands[id]?.length === 1 &&
+      !called.includes(id) &&
+      !risks.some((risk) => risk.playerId === id)
+    ) {
+      risks = [...risks, { playerId: id, afterPlayerId: nextId, createdSeq: seq }]
+    }
   }
   return {
-    hands: nextHands,
+    hands,
     deck,
     discard,
-    unoCalledIds: pruneUnoCalled(nextHands, called),
-    note: ` 😱 ${name} esqueceu de marcar UNO e comprou +${drawn.length} cartas!`,
+    unoCalledIds: pruneUnoCalled(hands, called),
+    unoRisks: risks,
+    turnSeq: seq,
+    note,
   }
 }
 
@@ -331,20 +379,18 @@ export function applyUnoCall(
 ): UnoState | null {
   if (state.phase !== 'playing') return null
   const hand = state.hands[playerId]
-  if (!hand || hand.length > 2 || hand.length === 0) return null
+  if (!hand || hand.length !== 1) return null
   if (state.unoCalledIds.includes(playerId)) return null
   const name = players.find((p) => p.id === playerId)?.name ?? 'Jogador'
   return {
     ...state,
     unoCalledIds: [...state.unoCalledIds, playerId],
+    unoRisks: state.unoRisks.filter((risk) => risk.playerId !== playerId),
     unoCallArt: {
       seq: (state.unoCallArt?.seq ?? 0) + 1,
       playerId,
     },
-    lastMessage:
-      hand.length === 1
-        ? `📣 ${name} marcou UNO! Está com uma carta!`
-        : `📣 ${name} já deixou o UNO marcado!`,
+    lastMessage: `📣 ${name} marcou UNO! Está com uma carta!`,
   }
 }
 
@@ -447,19 +493,10 @@ export function applyUnoPlay(
       break
   }
 
-  const penalty = unoPenalty(
-    { ...state, discard },
-    hands,
-    playerId,
-    name,
-  )
-  hands = penalty.hands
-  const nextState: UnoState = {
+  const provisional: UnoState = {
     ...state,
     hands,
-    deck: penalty.deck,
-    discard: penalty.discard,
-    unoCalledIds: penalty.unoCalledIds,
+    discard,
     activeColor,
     direction,
     pendingDraw,
@@ -468,11 +505,30 @@ export function applyUnoPlay(
     currentPlayerId: '',
     lastMessage: '',
   }
-  const nextId = nextPlayerId(nextState, playerId, steps)
+  const nextId = nextPlayerId(provisional, playerId, steps)
+  const penalty = endTurnUno(
+    { ...state, discard },
+    hands,
+    playerId,
+    nextId,
+    players,
+  )
+  hands = penalty.hands
+  const nextState: UnoState = {
+    ...provisional,
+    hands,
+    deck: penalty.deck,
+    discard: penalty.discard,
+    unoCalledIds: penalty.unoCalledIds,
+    unoRisks: penalty.unoRisks,
+    turnSeq: penalty.turnSeq,
+  }
   const next = players.find((p) => p.id === nextId)
   const unoWarning =
     hands[playerId].length === 1
-      ? ` 📣 ${name} está com UMA carta (UNO marcado)!`
+      ? penalty.unoCalledIds.includes(playerId)
+        ? ` 📣 ${name} está com UMA carta (UNO marcado)!`
+        : ` ⚠️ ${name} está com UMA carta e ainda não marcou UNO!`
       : ''
   return {
     ...nextState,
@@ -547,8 +603,8 @@ export function applyUnoPass(
   if (state.pendingDraw > 0 || !state.drawnCardId) return null
   const player = players.find((p) => p.id === playerId)
   const name = player?.name ?? 'Jogador'
-  const penalty = unoPenalty(state, state.hands, playerId, name)
   const nextId = nextPlayerId(state, playerId)
+  const penalty = endTurnUno(state, state.hands, playerId, nextId, players)
   const next = players.find((p) => p.id === nextId)
   return {
     ...state,
@@ -556,6 +612,8 @@ export function applyUnoPass(
     deck: penalty.deck,
     discard: penalty.discard,
     unoCalledIds: penalty.unoCalledIds,
+    unoRisks: penalty.unoRisks,
+    turnSeq: penalty.turnSeq,
     drawnCardId: null,
     currentPlayerId: nextId,
     lastMessage: `${name} passou a vez.${penalty.note} Vez de ${next?.name ?? ''}.`,

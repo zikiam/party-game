@@ -684,12 +684,15 @@ export default function TvPage() {
     if (!botId || !botsRef.current.some((bot) => bot.id === botId)) return
 
     if (current.game === 'uno') {
-      // Bot lembra de marcar UNO com 2 ou 1 carta.
-      if (
-        (current.hands[botId]?.length ?? 99) <= 2 &&
-        !current.unoCalledIds.includes(botId)
-      ) {
-        handleAction(botId, { type: 'uno-call' })
+      // Bots marcam UNO assim que ficam com 1 carta (mesmo fora da vez).
+      for (const id of current.playerIds) {
+        if (
+          botsRef.current.some((bot) => bot.id === id) &&
+          current.hands[id]?.length === 1 &&
+          !current.unoCalledIds.includes(id)
+        ) {
+          handleAction(id, { type: 'uno-call' })
+        }
       }
       const fresh = gameRef.current
       const playable =

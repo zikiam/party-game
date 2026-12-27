@@ -40,8 +40,7 @@ export default function UnoPhone({ game, players, myId, onAction }: Props) {
       .map((card) => card.id),
   )
   const unoMarked = game.unoCalledIds.includes(myId)
-  const canMarkUno =
-    isPlayer && !over && game.myHand.length >= 1 && game.myHand.length <= 2
+  const canMarkUno = isPlayer && !over && game.myHand.length === 1
 
   const playCard = (card: UnoCardType, color?: UnoColor, targetId?: string) => {
     onAction({
@@ -102,20 +101,14 @@ export default function UnoPhone({ game, players, myId, onAction }: Props) {
 
       {canMarkUno && (
         <div className="uno-call-row">
-          {unoMarked ? (
-            <span className="uno-call-done">✅ UNO marcado!</span>
-          ) : (
-            <button
-              type="button"
-              className="btn uno-call-btn"
-              onClick={() => onAction({ type: 'uno-call' })}
-            >
-              📣 Marcar UNO!
-              {game.myHand.length === 2
-                ? ' (antes de jogar a penúltima)'
-                : ' (você está com 1 carta!)'}
-            </button>
-          )}
+          <button
+            type="button"
+            className={`btn uno-call-btn ${unoMarked ? 'uno-call-btn-done' : ''}`}
+            disabled={unoMarked}
+            onClick={() => onAction({ type: 'uno-call' })}
+          >
+            UNO!
+          </button>
         </div>
       )}
 
