@@ -47,6 +47,7 @@ export type GameAction =
       swapTargetId?: string
     }
   | { type: 'draw-card' }
+  | { type: 'uno-call' }
   | { type: 'senha-correct' }
   | { type: 'senha-skip' }
   | { type: 'senha-end' }
@@ -110,5 +111,5 @@ export function isValidRoomCode(code: string): boolean {
 export function joinUrl(code: string): string {
   const base = import.meta.env.BASE_URL || '/'
   // &v= fura o cache do celular a cada versão nova do site.
-  return `${window.location.origin}${base}jogar/?sala=${code}&v=20261227b`
+  return `${window.location.origin}${base}jogar/?sala=${code}&v=20261227c`
 }

@@ -36,13 +36,12 @@ export default function UnoPhone({ game, players, myId, onAction }: Props) {
   } as UnoState
   const playableIds = new Set(
     game.myHand
-      .filter(
-        (card) =>
-          isPlayable(ruleState, card) &&
-          (!game.drawnCardId || card.id === game.drawnCardId),
-      )
+      .filter((card) => isPlayable(ruleState, card))
       .map((card) => card.id),
   )
+  const unoMarked = game.unoCalledIds.includes(myId)
+  const canMarkUno =
+    isPlayer && !over && game.myHand.length >= 1 && game.myHand.length <= 2
   const hasPlayable = playableIds.size > 0
 
   const playCard = (card: UnoCardType, color?: UnoColor, targetId?: string) => {
@@ -102,30 +101,57 @@ export default function UnoPhone({ game, players, myId, onAction }: Props) {
         </div>
       )}
 
+      {canMarkUno && (
+        <div className="uno-call-row">
+          {unoMarked ? (
+            <span className="uno-call-done">✅ UNO marcado!</span>
+          ) : (
+            <button
+              type="button"
+              className="btn uno-call-btn"
+              onClick={() => onAction({ type: 'uno-call' })}
+            >
+              📣 Marcar UNO!
+              {game.myHand.length === 2
+                ? ' (antes de jogar a penúltima)'
+                : ' (você está com 1 carta!)'}
+            </button>
+          )}
+        </div>
+      )}
+
       <div className="uno-phone-bottom">
         {over ? (
           <span className="uno-turn-note">🏆 Rodada encerrada! Veja o pódio na TV.</span>
         ) : isMyTurn ? (
           <>
-            <span className="uno-turn-note uno-turn-mine">🎯 Sua vez!</span>
-            {game.drawnCardId ? (
-              <button
-                type="button"
-                className="btn btn-ghost btn-compact"
-                onClick={() => onAction({ type: 'pass-turn' })}
-              >
-                Guardar e passar
-              </button>
-            ) : (
+            <span className="uno-turn-note uno-turn-mine">
+              🎯 Sua vez!
+              {game.drawnCardId
+                ? ' Jogue uma carta ou passe.'
+                : game.pendingDraw > 0
+                  ? ' Empilhe ou compre o acumulado.'
+                  : ''}
+            </span>
+            {!game.drawnCardId &&
               (game.pendingDraw > 0 || !hasPlayable) && (
                 <button
                   type="button"
                   className="btn btn-start btn-compact"
                   onClick={() => onAction({ type: 'draw-card' })}
                 >
-                  🃏 Comprar{game.pendingDraw > 0 ? ` ${game.pendingDraw}` : ''}
+                  🃏 Comprar
+                  {game.pendingDraw > 0 ? ` ${game.pendingDraw} acumulado` : ' 1'}
                 </button>
-              )
+              )}
+            {game.pendingDraw === 0 && (
+              <button
+                type="button"
+                className="btn btn-ghost btn-compact"
+                onClick={() => onAction({ type: 'pass-turn' })}
+              >
+                ⏭️ Passar a vez
+              </button>
             )}
           </>
         ) : (

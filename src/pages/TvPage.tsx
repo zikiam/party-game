@@ -44,6 +44,7 @@ import {
   type LudoState,
 } from '../game/ludo'
 import {
+  applyUnoCall,
   applyUnoDraw,
   applyUnoPass,
   applyUnoPlay,
@@ -397,7 +398,9 @@ export default function TvPage() {
                       ? applyUnoDraw(current, playerId, playersRef.current)
                       : action.type === 'pass-turn'
                         ? applyUnoPass(current, playerId, playersRef.current)
-                        : null
+                        : action.type === 'uno-call'
+                          ? applyUnoCall(current, playerId, playersRef.current)
+                          : null
                   : current.game === 'quem'
                   ? action.type === 'pass-turn'
                     ? applyPassTurn(current, playerId, playersRef.current)
@@ -679,9 +682,23 @@ export default function TvPage() {
     if (!botId || !botsRef.current.some((bot) => bot.id === botId)) return
 
     if (current.game === 'uno') {
-      const playable = unoPlayableCards(current, botId)
+      // Bot lembra de marcar UNO com 2 ou 1 carta.
+      if (
+        (current.hands[botId]?.length ?? 99) <= 2 &&
+        !current.unoCalledIds.includes(botId)
+      ) {
+        handleAction(botId, { type: 'uno-call' })
+      }
+      const fresh = gameRef.current
+      const playable =
+        fresh && fresh.game === 'uno'
+          ? unoPlayableCards(fresh, botId)
+          : unoPlayableCards(current, botId)
       if (playable.length === 0) {
-        handleAction(botId, { type: 'draw-card' })
+        // Já comprou nesta vez e continua sem jogada: passa.
+        handleAction(botId, {
+          type: current.drawnCardId ? 'pass-turn' : 'draw-card',
+        })
         return
       }
       const card = playable[Math.floor(Math.random() * playable.length)]
@@ -1566,7 +1583,7 @@ export default function TvPage() {
                                 </span>
                                 <strong>
                                   🃏 {count}
-                                  {count === 1 ? ' ⚠️ UNO!' : ''}
+                                  {count === 1 ? (game.unoCalledIds.includes(id) ? ' 📣 UNO!' : ' ⚠️ sem marcar UNO') : ''}
                                 </strong>
                                 <span className="muted">
                                   {game.scores[id] ?? 0} pts

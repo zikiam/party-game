@@ -4,7 +4,11 @@ import type { Player } from '../lib/types'
  * Uno para 2 a 6 jogadores. Baralho clássico de 108 cartas + 2 cartas
  * "Trocar as Mãos". +2/+4 acumulam: o próximo pode empilhar outro +2/+4,
  * exceto que um +2 só acumula sobre um +4 se a cor ativa for a cor do +2.
- * Quem não acumula compra o total e perde a vez. Trocar as Mãos: escolhe
+ * Quem não acumula compra o total e continua na vez: pode jogar uma
+ * carta ou passar. Sem carta jogável, compra 1 e escolhe jogar ou
+ * passar; passar a vez é opção em toda rodada (sem acumulado pendente).
+ * Quem fica com 1 carta precisa marcar UNO; se esquecer, compra +2.
+ * Trocar as Mãos: escolhe
  * a cor ativa e um jogador para trocar de mão inteira.
  */
 
@@ -125,8 +129,10 @@ export interface UnoState {
   pendingDraw: number
   /** Última carta de compra empilhada (regra do +2 sobre +4). */
   pendingKind: 'draw2' | 'draw4' | null
-  /** Carta recém-comprada que ainda pode ser jogada nesta vez. */
+  /** Já comprou nesta vez (acumulado ou +1): pode jogar ou passar. */
   drawnCardId: string | null
+  /** Quem já marcou UNO (com 2 cartas preparando ou com 1 carta). */
+  unoCalledIds: string[]
   scores: Record<string, number>
   winnerId: string | null
   lastMessage: string
@@ -148,6 +154,7 @@ export interface UnoPublicState {
   pendingDraw: number
   pendingKind: 'draw2' | 'draw4' | null
   drawnCardId: string | null
+  unoCalledIds: string[]
   scores: Record<string, number>
   winnerId: string | null
   lastMessage: string
@@ -187,6 +194,7 @@ export function createUnoMatch(options: {
     pendingDraw: 0,
     pendingKind: null,
     drawnCardId: null,
+    unoCalledIds: [],
     scores: { ...options.scores },
     winnerId: null,
     lastMessage: `Rodada ${options.round}! 🃏 ${starter.name} começa. Cor ativa: ${colorName(startCard.color as UnoColor)}.`,
@@ -212,6 +220,7 @@ export function toUnoPublicState(state: UnoState, viewerId?: string): UnoPublicS
     pendingKind: state.pendingKind,
     drawnCardId:
       viewerId === state.currentPlayerId ? state.drawnCardId : null,
+    unoCalledIds: state.unoCalledIds,
     scores: state.scores,
     winnerId: state.winnerId,
     lastMessage: state.lastMessage,
@@ -239,11 +248,7 @@ export function isPlayable(state: UnoState, card: UnoCard): boolean {
 
 export function playableCards(state: UnoState, playerId: string): UnoCard[] {
   const hand = state.hands[playerId] ?? []
-  return hand.filter(
-    (card) =>
-      isPlayable(state, card) &&
-      (!state.drawnCardId || card.id === state.drawnCardId),
-  )
+  return hand.filter((card) => isPlayable(state, card))
 }
 
 function nextPlayerId(state: UnoState, fromId: string, steps = 1): string {
@@ -275,6 +280,64 @@ function drawCards(
   return { drawn, deck, discard }
 }
 
+function pruneUnoCalled(
+  hands: Record<string, UnoCard[]>,
+  called: string[],
+): string[] {
+  return called.filter((id) => (hands[id]?.length ?? 99) <= 2)
+}
+
+/** Penalidade: terminou a vez com 1 carta sem marcar UNO, compra +2. */
+function unoPenalty(
+  state: UnoState,
+  hands: Record<string, UnoCard[]>,
+  playerId: string,
+  name: string,
+): {
+  hands: Record<string, UnoCard[]>
+  deck: UnoCard[]
+  discard: UnoCard[]
+  unoCalledIds: string[]
+  note: string
+} {
+  const called = pruneUnoCalled(hands, state.unoCalledIds)
+  if (hands[playerId]?.length !== 1 || called.includes(playerId)) {
+    return { hands, deck: state.deck, discard: state.discard, unoCalledIds: called, note: '' }
+  }
+  const { drawn, deck, discard } = drawCards(state, 2)
+  const nextHands = {
+    ...hands,
+    [playerId]: [...hands[playerId], ...drawn],
+  }
+  return {
+    hands: nextHands,
+    deck,
+    discard,
+    unoCalledIds: pruneUnoCalled(nextHands, called),
+    note: ` 😱 ${name} esqueceu de marcar UNO e comprou +${drawn.length} cartas!`,
+  }
+}
+
+export function applyUnoCall(
+  state: UnoState,
+  playerId: string,
+  players: Player[],
+): UnoState | null {
+  if (state.phase !== 'playing') return null
+  const hand = state.hands[playerId]
+  if (!hand || hand.length > 2 || hand.length === 0) return null
+  if (state.unoCalledIds.includes(playerId)) return null
+  const name = players.find((p) => p.id === playerId)?.name ?? 'Jogador'
+  return {
+    ...state,
+    unoCalledIds: [...state.unoCalledIds, playerId],
+    lastMessage:
+      hand.length === 1
+        ? `📣 ${name} marcou UNO! Está com uma carta!`
+        : `📣 ${name} já deixou o UNO marcado!`,
+  }
+}
+
 export function applyUnoPlay(
   state: UnoState,
   playerId: string,
@@ -287,7 +350,6 @@ export function applyUnoPlay(
   const hand = state.hands[playerId] ?? []
   const card = hand.find((c) => c.id === cardId)
   if (!card || !isPlayable(state, card)) return null
-  if (state.drawnCardId && card.id !== state.drawnCardId) return null
   const needsColor = card.color === 'wild'
   if (needsColor && !chosenColor) return null
   if (
@@ -375,10 +437,19 @@ export function applyUnoPlay(
       break
   }
 
+  const penalty = unoPenalty(
+    { ...state, discard },
+    hands,
+    playerId,
+    name,
+  )
+  hands = penalty.hands
   const nextState: UnoState = {
     ...state,
     hands,
-    discard,
+    deck: penalty.deck,
+    discard: penalty.discard,
+    unoCalledIds: penalty.unoCalledIds,
     activeColor,
     direction,
     pendingDraw,
@@ -389,11 +460,14 @@ export function applyUnoPlay(
   }
   const nextId = nextPlayerId(nextState, playerId, steps)
   const next = players.find((p) => p.id === nextId)
-  const unoWarning = hands[playerId].length === 1 ? ` ⚠️ ${name} está com UMA carta!` : ''
+  const unoWarning =
+    hands[playerId].length === 1
+      ? ` 📣 ${name} está com UMA carta (UNO marcado)!`
+      : ''
   return {
     ...nextState,
     currentPlayerId: nextId,
-    lastMessage: `${name} jogou ${cardDescription(card)}.${effect}${unoWarning} Vez de ${next?.name ?? ''}.`,
+    lastMessage: `${name} jogou ${cardDescription(card)}.${effect}${penalty.note}${unoWarning} Vez de ${next?.name ?? ''}.`,
   }
 }
 
@@ -408,44 +482,47 @@ export function applyUnoDraw(
   const name = player?.name ?? 'Jogador'
 
   if (state.pendingDraw > 0) {
+    // Compra o acumulado e CONTINUA na vez: pode jogar ou passar.
     const { drawn, deck, discard } = drawCards(state, state.pendingDraw)
-    const nextId = nextPlayerId(state, playerId)
-    const next = players.find((p) => p.id === nextId)
+    const hands = {
+      ...state.hands,
+      [playerId]: [...state.hands[playerId], ...drawn],
+    }
     return {
       ...state,
-      hands: { ...state.hands, [playerId]: [...state.hands[playerId], ...drawn] },
+      hands,
       deck,
       discard,
       pendingDraw: 0,
       pendingKind: null,
-      currentPlayerId: nextId,
-      lastMessage: `${name} comprou ${drawn.length} cartas do acumulado e perdeu a vez. Vez de ${next?.name ?? ''}.`,
+      drawnCardId: drawn[0]?.id ?? 'acumulado',
+      unoCalledIds: pruneUnoCalled(hands, state.unoCalledIds),
+      lastMessage: `${name} comprou ${drawn.length} cartas do acumulado e continua na vez: pode jogar uma carta ou passar.`,
     }
   }
 
-  // Sem acumulado: compra 1. Se der para jogar, pode jogar; senão passa.
+  // Sem acumulado: compra 1 e escolhe jogar ou passar a vez.
   const { drawn, deck, discard } = drawCards(state, 1)
   if (drawn.length === 0) return null
   const card = drawn[0]
+  const hands = {
+    ...state.hands,
+    [playerId]: [...state.hands[playerId], card],
+  }
   const withCard: UnoState = {
     ...state,
-    hands: { ...state.hands, [playerId]: [...state.hands[playerId], card] },
+    hands,
     deck,
     discard,
+    drawnCardId: card.id,
+    unoCalledIds: pruneUnoCalled(hands, state.unoCalledIds),
   }
-  if (isPlayable(withCard, card)) {
-    return {
-      ...withCard,
-      drawnCardId: card.id,
-      lastMessage: `${name} comprou uma carta e pode jogá-la!`,
-    }
-  }
-  const nextId = nextPlayerId(state, playerId)
-  const next = players.find((p) => p.id === nextId)
+  const canPlay = playableCards(withCard, playerId).length > 0
   return {
     ...withCard,
-    currentPlayerId: nextId,
-    lastMessage: `${name} comprou uma carta e passou a vez. Vez de ${next?.name ?? ''}.`,
+    lastMessage: canPlay
+      ? `${name} comprou 1 carta: pode jogar ou passar a vez.`
+      : `${name} comprou 1 carta e continua sem jogada: pode passar a vez.`,
   }
 }
 
@@ -455,15 +532,22 @@ export function applyUnoPass(
   players: Player[],
 ): UnoState | null {
   if (state.phase !== 'playing' || state.currentPlayerId !== playerId) return null
-  if (!state.drawnCardId) return null
+  // Com acumulado pendente, primeiro empilha ou compra; depois pode passar.
+  if (state.pendingDraw > 0) return null
   const player = players.find((p) => p.id === playerId)
+  const name = player?.name ?? 'Jogador'
+  const penalty = unoPenalty(state, state.hands, playerId, name)
   const nextId = nextPlayerId(state, playerId)
   const next = players.find((p) => p.id === nextId)
   return {
     ...state,
+    hands: penalty.hands,
+    deck: penalty.deck,
+    discard: penalty.discard,
+    unoCalledIds: penalty.unoCalledIds,
     drawnCardId: null,
     currentPlayerId: nextId,
-    lastMessage: `${player?.name ?? 'Jogador'} guardou a carta comprada. Vez de ${next?.name ?? ''}.`,
+    lastMessage: `${name} passou a vez.${penalty.note} Vez de ${next?.name ?? ''}.`,
   }
 }
 

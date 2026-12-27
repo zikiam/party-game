@@ -2501,3 +2501,26 @@ button.uno-card { cursor: pointer; transition: transform 0.15s ease, filter 0.15
 .serpentes-event-snake { border-color: #3ecf6e; }
 .serpentes-event-push { border-color: #e5484d; }
 .serpentes-event-win { border-color: #ffd93d; }
+
+/* ---------- uno: marcar uno ---------- */
+.uno-call-row {
+  display: flex;
+  justify-content: center;
+  padding: 0.4rem 0;
+}
+
+.uno-call-btn {
+  background: linear-gradient(135deg, #e5484d, #f5b301);
+  color: #1a0b2e;
+  font-size: 1.25rem;
+  font-weight: 900;
+  padding: 0.9rem 1.8rem;
+  border-radius: 999px;
+  animation: tabu-buzz-pulse 1s ease-in-out infinite;
+}
+
+.uno-call-done {
+  font-weight: 800;
+  color: #3ecf6e;
+  font-size: 1.1rem;
+}
