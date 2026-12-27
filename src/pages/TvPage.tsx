@@ -129,7 +129,7 @@ import {
 
 const CODE_KEY = 'party:host-code'
 
-const BOT_AVATARS = ['😈', '🤖', '👻', '😎', '🐶', '🐱', '🐻', '🦁', '🐼', '🐯', '🦅', '🦄']
+const BOT_AVATARS = ['😈', '🤖', '👻', '😎', '🐶', '🐱', '🐻', '🦁', '🐼', '🐯', '🦅', '🦄', '😇', '🥷🏻', '🚀']
 const BOT_COLORS = [
   '#ff5d8f', '#ffb340', '#ffd93d', '#6bcb77',
   '#4cc9f0', '#4361ee', '#9b5de5', '#f15bb5',

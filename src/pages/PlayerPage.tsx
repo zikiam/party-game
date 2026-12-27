@@ -43,7 +43,7 @@ import {
   type RoomState,
 } from '../lib/types'
 
-const AVATARS = ['😈', '🤖', '👻', '😎', '🐶', '🐱', '🐻', '🦁', '🐼', '🐯', '🦅', '🦄']
+const AVATARS = ['😈', '🤖', '👻', '😎', '🐶', '🐱', '🐻', '🦁', '🐼', '🐯', '🦅', '🦄', '😇', '🥷🏻', '🚀']
 const COLORS = [
   '#ff5d8f',
   '#ffb340',
