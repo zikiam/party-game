@@ -5,6 +5,7 @@ import Confetti from '../components/Confetti'
 import Dice from '../components/Dice'
 import UnoCard from '../components/UnoCard'
 import Countdown from '../components/Countdown'
+import SerpentesBoard from '../components/SerpentesBoard'
 import HangmanFigure from '../components/HangmanFigure'
 import LudoBoard from '../components/LudoBoard'
 import Scoreboard from '../components/Scoreboard'
@@ -85,6 +86,11 @@ import {
   type PerfilState,
 } from '../game/perfil'
 import {
+  applySerpentesRoll,
+  createSerpentesMatch,
+  type SerpentesState,
+} from '../game/serpentes'
+import {
   applyAnswerVote,
   applyEndRound,
   applyGuessVote,
@@ -146,7 +152,7 @@ const STATUS_LABEL: Record<ConnStatus, string> = {
   error: 'Erro de conexão',
 }
 
-type SelectedGame = 'forca' | 'velha' | 'memoria' | 'batalha' | 'ludo' | 'quem' | 'uno' | 'senha' | 'tabu' | 'perfil'
+type SelectedGame = 'forca' | 'velha' | 'memoria' | 'batalha' | 'ludo' | 'quem' | 'uno' | 'senha' | 'tabu' | 'perfil' | 'serpentes'
 type AnyGameState =
   | HangmanState
   | TicTacToeState
@@ -158,6 +164,7 @@ type AnyGameState =
   | SenhaState
   | TabuState
   | PerfilState
+  | SerpentesState
 
 const GAME_MENU: {
   id: SelectedGame
@@ -227,6 +234,13 @@ const GAME_MENU: {
     emoji: '🃏',
     name: 'Perfil / Dicas',
     description: 'Dicas em cascata: acerte cedo, ganhe mais',
+    minPlayers: 2,
+  },
+  {
+    id: 'serpentes',
+    emoji: '🐍',
+    name: 'Escadas e Serpentes',
+    description: 'Suba escadas, fuja das serpentes até a casa 100',
     minPlayers: 2,
   },
   {
@@ -343,7 +357,11 @@ export default function TvPage() {
                     : action.type === 'pass-turn'
                       ? applyLudoPass(current, playerId, playersRef.current)
                       : null
-                : current.game === 'perfil'
+                : current.game === 'serpentes'
+                  ? action.type === 'roll-dice'
+                    ? applySerpentesRoll(current, playerId, playersRef.current)
+                    : null
+                  : current.game === 'perfil'
                   ? action.type === 'perfil-guess'
                     ? applyPerfilGuess(current, playerId, action.text, playersRef.current)
                     : null
@@ -537,6 +555,8 @@ export default function TvPage() {
         (current.game === 'tabu' &&
           current.playerIds.some((id) => botIds.has(id))) ||
         (current.game === 'perfil' &&
+          current.playerIds.some((id) => botIds.has(id))) ||
+        (current.game === 'serpentes' &&
           current.playerIds.some((id) => botIds.has(id))))
     ) {
       updateGame(null)
@@ -587,6 +607,13 @@ export default function TvPage() {
       if (isBot(current.currentPlayerId)) {
         handleAction(current.currentPlayerId, { type: 'pass-turn' })
       }
+      return
+    }
+    // Escadas e Serpentes: bot rola o dado.
+    if (current.game === 'serpentes') {
+      if (current.phase !== 'playing') return
+      if (!botsRef.current.some((bot) => bot.id === current.currentPlayerId)) return
+      handleAction(current.currentPlayerId, { type: 'roll-dice' })
       return
     }
     // Perfil: bot chuta (às vezes acerta), avança dica ou o host resolve.
@@ -910,6 +937,17 @@ export default function TvPage() {
   }
 
   const startGame = () => {
+    if (selectedGame === 'serpentes') {
+      const match = createSerpentesMatch({
+        round: 1,
+        players: playersRef.current,
+        scores: {},
+      })
+      if (!match) return
+      changeRoomState('started')
+      updateGame(match)
+      return
+    }
     if (selectedGame === 'perfil') {
       const match = createPerfilRound({
         round: 1,
@@ -1047,6 +1085,21 @@ export default function TvPage() {
         scores: current.scores,
         starterId,
         queue,
+      })
+      if (match) updateGame(match)
+      return
+    }
+    if (current.game === 'serpentes') {
+      const matchPlayers = current.playerIds
+        .map((id) => playersRef.current.find((pl) => pl.id === id))
+        .filter((pl): pl is Player => Boolean(pl))
+      const starterIndex = current.playerIds.indexOf(current.starterId)
+      const match = createSerpentesMatch({
+        round: current.round + 1,
+        players: matchPlayers,
+        scores: current.scores,
+        starterId:
+          current.playerIds[(starterIndex + 1) % current.playerIds.length],
       })
       if (match) updateGame(match)
       return
@@ -1339,6 +1392,11 @@ export default function TvPage() {
                   👀 Os 4 primeiros formam as equipes; os demais assistem pelo celular.
                 </p>
               )}
+              {selectedGame === 'serpentes' && players.length > 6 && (
+                <p className="muted">
+                  👀 Os 6 primeiros jogam; os demais assistem pelo celular.
+                </p>
+              )}
               {selectedGame === 'ludo' && players.length > 4 && (
                     <p className="muted center">
                       Os 4 primeiros jogam; os demais assistem.
@@ -1524,6 +1582,90 @@ export default function TvPage() {
                       <div className="btn-row">
                         <button className="btn btn-start" onClick={nextRound}>
                           Nova rodada →
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                ) : game.game === 'serpentes' ? (
+                  <div className="tv-game-center">
+                    <p className="game-category">
+                      🐍 Escadas e Serpentes · Partida {game.round}
+                    </p>
+                    {game.phase === 'playing' ? (
+                      <p className="turn-banner">
+                        {(() => {
+                          const current = players.find(
+                            (pl) => pl.id === game.currentPlayerId,
+                          )
+                          return `🎲 Vez de ${current?.avatar ?? ''} ${current?.name ?? ''} (casa ${game.positions[game.currentPlayerId]})`
+                        })()}
+                      </p>
+                    ) : (
+                      <p className="turn-banner">
+                        🏆{' '}
+                        {players.find((pl) => pl.id === game.winnerId)?.name}{' '}
+                        venceu!
+                      </p>
+                    )}
+
+                    {game.lastEvent && (
+                      <p
+                        key={game.lastEvent.seq}
+                        className={`serpentes-event serpentes-event-${game.lastEvent.kind}`}
+                        role="status"
+                      >
+                        {game.lastEvent.text}
+                      </p>
+                    )}
+
+                    <div className="serpentes-layout">
+                      <SerpentesBoard
+                        players={players.filter((pl) =>
+                          game.playerIds.includes(pl.id),
+                        )}
+                        positions={game.positions}
+                        currentPlayerId={game.currentPlayerId}
+                      />
+                      <div className="serpentes-side">
+                        <Dice
+                          value={game.lastDice}
+                          rollCount={game.rollSeq}
+                          size={92}
+                        />
+                        <div className="perfil-ranking serpentes-ranking">
+                          {[...game.playerIds]
+                            .sort(
+                              (a, b) =>
+                                (game.positions[b] ?? 0) -
+                                (game.positions[a] ?? 0),
+                            )
+                            .map((id, index) => {
+                              const player = players.find((pl) => pl.id === id)
+                              return (
+                                <span
+                                  key={id}
+                                  className={`senha-history-item ${
+                                    id === game.currentPlayerId &&
+                                    game.phase === 'playing'
+                                      ? 'senha-history-correct'
+                                      : ''
+                                  }`}
+                                >
+                                  {index + 1}º {player?.avatar} {player?.name}{' '}
+                                  — casa {game.positions[id]}
+                                  {game.winnerId === id ? ' 🏆' : ''}
+                                </span>
+                              )
+                            })}
+                        </div>
+                      </div>
+                    </div>
+
+                    <p className="game-message">{game.lastMessage}</p>
+                    {game.phase === 'round-over' && (
+                      <div className="btn-row">
+                        <button className="btn btn-start" onClick={nextRound}>
+                          Nova partida →
                         </button>
                       </div>
                     )}

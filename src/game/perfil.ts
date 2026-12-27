@@ -124,6 +124,27 @@ export interface PerfilPublicState {
   lastMessage: string
 }
 
+/**
+ * Apelidos aceitos como acerto automático: o chute natural ("Copacabana",
+ * "Maracanã", "celular") pontua na hora, sem cair na validação do host.
+ * Chave = resposta da carta; valores = formas aceitas além da resposta.
+ */
+export const PERFIL_ALIASES: Record<string, string[]> = {
+  'Silvio Santos': ['Silvio'],
+  'Ayrton Senna': ['Senna'],
+  'Chapolin Colorado': ['Chapolin'],
+  'Praia de Copacabana': ['Copacabana'],
+  'Cataratas do Iguaçu': ['Iguaçu', 'Cataratas'],
+  'Estádio do Maracanã': ['Maracanã'],
+  'Deserto do Saara': ['Saara'],
+  'Muralha da China': ['Muralha'],
+  'Fernando de Noronha': ['Noronha'],
+  'Relógio de pulso': ['Relógio'],
+  'Telefone celular': ['Celular', 'Telefone'],
+  'Turma da Mônica': ['Mônica'],
+  'Sítio do Picapau Amarelo': ['Picapau Amarelo', 'Sítio'],
+}
+
 export function normalizeGuess(text: string): string {
   return text
     .normalize('NFD')
@@ -243,7 +264,8 @@ export function applyPerfilGuess(
   const guess = text.trim()
   if (!guess) return null
   const player = players.find((p) => p.id === playerId)
-  if (normalizeGuess(guess) === normalizeGuess(state.card.answer)) {
+  const accepted = [state.card.answer, ...(PERFIL_ALIASES[state.card.answer] ?? [])]
+  if (accepted.some((form) => normalizeGuess(guess) === normalizeGuess(form))) {
     return finishRound(
       state,
       playerId,
