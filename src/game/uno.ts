@@ -133,6 +133,8 @@ export interface UnoState {
   drawnCardId: string | null
   /** Quem já marcou UNO (com 2 cartas preparando ou com 1 carta). */
   unoCalledIds: string[]
+  /** Última marcação de UNO, para a arte na TV (seq evita repetir). */
+  unoCallArt: { seq: number; playerId: string } | null
   scores: Record<string, number>
   winnerId: string | null
   lastMessage: string
@@ -155,6 +157,7 @@ export interface UnoPublicState {
   pendingKind: 'draw2' | 'draw4' | null
   drawnCardId: string | null
   unoCalledIds: string[]
+  unoCallArt: { seq: number; playerId: string } | null
   scores: Record<string, number>
   winnerId: string | null
   lastMessage: string
@@ -195,6 +198,7 @@ export function createUnoMatch(options: {
     pendingKind: null,
     drawnCardId: null,
     unoCalledIds: [],
+    unoCallArt: null,
     scores: { ...options.scores },
     winnerId: null,
     lastMessage: `Rodada ${options.round}! 🃏 ${starter.name} começa. Cor ativa: ${colorName(startCard.color as UnoColor)}.`,
@@ -221,6 +225,7 @@ export function toUnoPublicState(state: UnoState, viewerId?: string): UnoPublicS
     drawnCardId:
       viewerId === state.currentPlayerId ? state.drawnCardId : null,
     unoCalledIds: state.unoCalledIds,
+    unoCallArt: state.unoCallArt,
     scores: state.scores,
     winnerId: state.winnerId,
     lastMessage: state.lastMessage,
@@ -331,6 +336,10 @@ export function applyUnoCall(
   return {
     ...state,
     unoCalledIds: [...state.unoCalledIds, playerId],
+    unoCallArt: {
+      seq: (state.unoCallArt?.seq ?? 0) + 1,
+      playerId,
+    },
     lastMessage:
       hand.length === 1
         ? `📣 ${name} marcou UNO! Está com uma carta!`

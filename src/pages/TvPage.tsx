@@ -273,6 +273,8 @@ export default function TvPage() {
   const [confettiBurst, setConfettiBurst] = useState(0)
   const [quemArtSeq, setQuemArtSeq] = useState(0)
   const quemArtShownRef = useRef(0)
+  const [unoArtSeq, setUnoArtSeq] = useState(0)
+  const unoArtShownRef = useRef(0)
   const tabuArtShownRef = useRef(0)
   const gameRef = useRef<AnyGameState | null>(null)
   const menuRef = useRef<HTMLDivElement | null>(null)
@@ -855,6 +857,16 @@ export default function TvPage() {
     quemArtShownRef.current = game.lastResult.seq
     setQuemArtSeq(game.lastResult.seq)
     const timer = window.setTimeout(() => setQuemArtSeq(0), 3000)
+    return () => window.clearTimeout(timer)
+  }, [game])
+
+  // Uno: arte grande pulsando quando alguém marca UNO.
+  useEffect(() => {
+    if (!game || game.game !== 'uno' || !game.unoCallArt) return
+    if (unoArtShownRef.current === game.unoCallArt.seq) return
+    unoArtShownRef.current = game.unoCallArt.seq
+    setUnoArtSeq(game.unoCallArt.seq)
+    const timer = window.setTimeout(() => setUnoArtSeq(0), 2800)
     return () => window.clearTimeout(timer)
   }, [game])
 
@@ -1498,6 +1510,23 @@ export default function TvPage() {
                   </div>
                 ) : game.game === 'uno' ? (
                   <div className="tv-game-center">
+                    {game.unoCallArt && unoArtSeq === game.unoCallArt.seq && (
+                      <div className="uno-art" role="status">
+                        <span className="uno-art-watermark" aria-hidden="true">
+                          UNO
+                        </span>
+                        <span className="uno-art-title">UNO!</span>
+                        <span className="uno-art-phrase">
+                          📣{' '}
+                          {(() => {
+                            const caller = players.find(
+                              (pl) => pl.id === game.unoCallArt?.playerId,
+                            )
+                            return `${caller?.avatar ?? ''} ${caller?.name ?? 'Jogador'} marcou UNO!`
+                          })()}
+                        </span>
+                      </div>
+                    )}
                     <p className="game-category">🃏 Uno · Rodada {game.round}</p>
                     {game.phase === 'playing' ? (
                       <p className="turn-banner">
