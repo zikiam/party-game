@@ -129,7 +129,7 @@ import {
 
 const CODE_KEY = 'party:host-code'
 
-const BOT_AVATARS = ['🤖', '👾', '🦊', '🐼', '🦁', '🐸', '🦄', '🐙', '🍕', '🚀']
+const BOT_AVATARS = ['😈', '🤖', '👻', '😎', '🐶', '🐱', '🐻', '🦁', '🐼', '🐯', '🦅', '🦄']
 const BOT_COLORS = [
   '#ff5d8f', '#ffb340', '#ffd93d', '#6bcb77',
   '#4cc9f0', '#4361ee', '#9b5de5', '#f15bb5',
@@ -866,9 +866,13 @@ export default function TvPage() {
     if (unoArtShownRef.current === game.unoCallArt.seq) return
     unoArtShownRef.current = game.unoCallArt.seq
     setUnoArtSeq(game.unoCallArt.seq)
+  }, [game])
+
+  useEffect(() => {
+    if (!unoArtSeq) return
     const timer = window.setTimeout(() => setUnoArtSeq(0), 2800)
     return () => window.clearTimeout(timer)
-  }, [game])
+  }, [unoArtSeq])
 
   // Mega Senha: cronômetro do turno encerra e troca a dupla.
   useEffect(() => {
