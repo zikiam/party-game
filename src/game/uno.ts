@@ -6,7 +6,8 @@ import type { Player } from '../lib/types'
  * exceto que um +2 só acumula sobre um +4 se a cor ativa for a cor do +2.
  * Quem não acumula compra o total e continua na vez: pode jogar uma
  * carta ou passar. Sem carta jogável, compra 1 e escolhe jogar ou
- * passar; passar a vez é opção em toda rodada (sem acumulado pendente).
+ * passar; comprar é opção em toda rodada e o passar só habilita
+ * depois de comprar uma carta nesta vez.
  * Quem fica com 1 carta precisa marcar UNO; se esquecer, compra +2.
  * Trocar as Mãos: escolhe
  * a cor ativa e um jogador para trocar de mão inteira.
@@ -541,8 +542,9 @@ export function applyUnoPass(
   players: Player[],
 ): UnoState | null {
   if (state.phase !== 'playing' || state.currentPlayerId !== playerId) return null
-  // Com acumulado pendente, primeiro empilha ou compra; depois pode passar.
-  if (state.pendingDraw > 0) return null
+  // Passar só depois de comprar uma carta nesta vez (o acumulado
+  // pendente também precisa ser comprado antes).
+  if (state.pendingDraw > 0 || !state.drawnCardId) return null
   const player = players.find((p) => p.id === playerId)
   const name = player?.name ?? 'Jogador'
   const penalty = unoPenalty(state, state.hands, playerId, name)

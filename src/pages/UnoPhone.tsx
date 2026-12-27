@@ -42,7 +42,6 @@ export default function UnoPhone({ game, players, myId, onAction }: Props) {
   const unoMarked = game.unoCalledIds.includes(myId)
   const canMarkUno =
     isPlayer && !over && game.myHand.length >= 1 && game.myHand.length <= 2
-  const hasPlayable = playableIds.size > 0
 
   const playCard = (card: UnoCardType, color?: UnoColor, targetId?: string) => {
     onAction({
@@ -133,26 +132,29 @@ export default function UnoPhone({ game, players, myId, onAction }: Props) {
                   ? ' Empilhe ou compre o acumulado.'
                   : ''}
             </span>
-            {!game.drawnCardId &&
-              (game.pendingDraw > 0 || !hasPlayable) && (
-                <button
-                  type="button"
-                  className="btn btn-start btn-compact"
-                  onClick={() => onAction({ type: 'draw-card' })}
-                >
-                  🃏 Comprar
-                  {game.pendingDraw > 0 ? ` ${game.pendingDraw} acumulado` : ' 1'}
-                </button>
-              )}
-            {game.pendingDraw === 0 && (
+            {!game.drawnCardId && (
               <button
                 type="button"
-                className="btn btn-ghost btn-compact"
-                onClick={() => onAction({ type: 'pass-turn' })}
+                className="btn btn-start btn-compact"
+                onClick={() => onAction({ type: 'draw-card' })}
               >
-                ⏭️ Passar a vez
+                🃏 Comprar
+                {game.pendingDraw > 0 ? ` ${game.pendingDraw} acumulado` : ' 1'}
               </button>
             )}
+            <button
+              type="button"
+              className="btn btn-ghost btn-compact"
+              disabled={!game.drawnCardId}
+              title={
+                game.drawnCardId
+                  ? 'Passar a vez'
+                  : 'Compre uma carta para habilitar o passar'
+              }
+              onClick={() => onAction({ type: 'pass-turn' })}
+            >
+              ⏭️ Passar a vez
+            </button>
           </>
         ) : (
           <span className="uno-turn-note">
