@@ -1664,22 +1664,7 @@ export default function TvPage() {
                             )
                           })}
                         </div>
-                        <p className="muted center uno-circle-order">
-                          {(game.direction === 1
-                            ? game.playerIds
-                            : [
-                                game.playerIds[0],
-                                ...game.playerIds.slice(1).reverse(),
-                              ]
-                          )
-                            .map(
-                              (id) =>
-                                players.find((pl) => pl.id === id)?.name ??
-                                '—',
-                            )
-                            .join(' ➜ ')}
-                          {' ➜ …'}
-                        </p>
+
                       </aside>
                     </div>
 

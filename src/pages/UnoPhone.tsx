@@ -195,13 +195,6 @@ export default function UnoPhone({ game, players, myId, onAction }: Props) {
             🔀 Trocar de mão com quem? (cor ativa: {colorName(chosenColor)})
           </p>
           <div className="uno-target-picker">
-            <button
-              type="button"
-              className="btn btn-ghost"
-              onClick={() => playCard(pendingCard, chosenColor)}
-            >
-              🚫 Não trocar (só mudar a cor)
-            </button>
             {game.playerIds
               .filter((id) => id !== myId)
               .map((id) => {
@@ -218,6 +211,13 @@ export default function UnoPhone({ game, players, myId, onAction }: Props) {
                   </button>
                 )
               })}
+            <button
+              type="button"
+              className="btn btn-ghost"
+              onClick={() => playCard(pendingCard, chosenColor)}
+            >
+              Não trocar
+            </button>
           </div>
           <button
             type="button"
