@@ -744,7 +744,7 @@ export default function TvPage() {
         if (!state || state.game !== 'ludo' || state.phase !== 'playing') return
         if (state.currentPlayerId !== botId || state.dice === null) return
         const moves = ludoValidMoves(state, botId)
-        if (moves.length === 0) handleAction(botId, { type: 'pass-turn' })
+        if (moves.length === 0) return // a TV passa a vez após 2s de dado
         else handleAction(botId, { type: 'move-pawn', pawn: moves[0] })
       }
       if (current.dice === null) {
@@ -852,6 +852,27 @@ export default function TvPage() {
     }
     ludoHomeCountRef.current = homeCount
   }, [game])
+
+  // Ludo: sem jogada válida, o dado fica 2s na tela e a vez passa.
+  useEffect(() => {
+    if (!game || game.game !== 'ludo' || !game.autoPassAt) return
+    const playerId = game.currentPlayerId
+    const delay = Math.max(0, game.autoPassAt - Date.now())
+    const timer = window.setTimeout(() => {
+      const current = gameRef.current
+      if (
+        !current ||
+        current.game !== 'ludo' ||
+        !current.autoPassAt ||
+        current.currentPlayerId !== playerId
+      ) {
+        return
+      }
+      const next = applyLudoPass(current, playerId, playersRef.current)
+      if (next) updateGame(next)
+    }, delay)
+    return () => window.clearTimeout(timer)
+  }, [game, updateGame])
 
   // Quem sou eu?: arte grande do resultado (SIM/NÃO/TALVEZ, ACERTOU/ERROU).
   useEffect(() => {

@@ -60,7 +60,9 @@ export default function LudoPhone({ game, players, myId, onAction }: Props) {
         <p className="phone-big">
           {game.dice === null
             ? 'Sua vez! Role o dado 🎲'
-            : `Você tirou ${game.dice}! Escolha o peão.`}
+            : game.autoPassAt
+              ? `Você tirou ${game.dice} — sem jogada válida, a vez vai passar…`
+              : `Você tirou ${game.dice}! Escolha o peão.`}
         </p>
       ) : (
         <p className="phone-big">
@@ -89,7 +91,7 @@ export default function LudoPhone({ game, players, myId, onAction }: Props) {
         </button>
       )}
 
-      {isMyTurn && game.dice !== null && moves.length === 0 && (
+      {isMyTurn && game.dice !== null && moves.length === 0 && !game.autoPassAt && (
         <button
           type="button"
           className="btn btn-start btn-roll-dice"

@@ -39,6 +39,11 @@ export interface LudoState {
   dice: number | null
   /** Quantos dados já foram rolados (para animar o dado na TV). */
   rollCount: number
+  /**
+   * Sem jogada válida: o dado fica visível por 2 segundos e só então
+   * a vez passa (a TV agenda a passagem para este instante).
+   */
+  autoPassAt: number | null
   scores: Record<string, number>
   winnerId: string | null
   lastMessage: string
@@ -74,6 +79,7 @@ export function createLudoMatch(options: {
     starterId: starter.id,
     dice: null,
     rollCount: 0,
+    autoPassAt: null,
     scores: { ...options.scores },
     winnerId: null,
     lastMessage: `Partida ${options.round}! 🎲 ${starter.name} começa — tire 6 para sair da base.`,
@@ -114,14 +120,12 @@ export function applyRoll(
     lastMessage: `🎲 ${player?.name ?? 'Jogador'} tirou ${dice}!`,
   }
   if (validMoves(rolled, playerId).length === 0) {
-    // Sem nenhum peão para andar: a vez passa automaticamente.
-    const nextId = nextPlayerId(state, playerId)
-    const next = players.find((p) => p.id === nextId)
+    // Sem nenhum peão para andar: mostra o dado por 2 segundos e só
+    // então a vez passa automaticamente (applyPass pela TV).
     return {
       ...rolled,
-      dice: null,
-      currentPlayerId: nextId,
-      lastMessage: `🎲 ${player?.name ?? 'Jogador'} tirou ${dice} — sem jogada válida, a vez passou automaticamente para ${next?.name ?? ''}.`,
+      autoPassAt: Date.now() + 2000,
+      lastMessage: `🎲 ${player?.name ?? 'Jogador'} tirou ${dice} — sem jogada válida, a vez vai passar…`,
     }
   }
   return rolled
@@ -145,8 +149,9 @@ export function applyPass(
   return {
     ...state,
     dice: null,
+    autoPassAt: null,
     currentPlayerId: nextId,
-    lastMessage: `${state.lastMessage} Passou a vez para ${next?.name ?? ''}.`,
+    lastMessage: `🎲 ${players.find((p) => p.id === playerId)?.name ?? 'Jogador'} tirou ${state.dice} — sem jogada válida, a vez passou para ${next?.name ?? ''}.`,
   }
 }
 
