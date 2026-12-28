@@ -2438,8 +2438,12 @@ export default function TvPage() {
                 <div className="tv-game-center tv-game-center-forca">
                   <p className="game-category">
                     🪢 Jogo da Forca · Rodada {game.round} · Dica: <strong>{game.category}</strong>
-                    {game.words.length === 2 && (
-                      <strong> · Rodada dupla: 2 palavras!</strong>
+                    {game.words.length > 1 && (
+                      <strong>
+                        {' '}
+                        · Rodada {game.words.length === 2 ? 'dupla' : 'tripla'}:{' '}
+                        {game.words.length} palavras!
+                      </strong>
                     )}
                   </p>
                   <div className="word-lines" aria-label="Palavras secretas">

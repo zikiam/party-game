@@ -31,7 +31,7 @@ export default function HangmanPhone({ game, players, myId, onAction }: Props) {
     <div className="hangman-phone">
       <p className="game-category">
         🪢 Forca · Rodada {game.round} · Dica: <strong>{game.category}</strong>
-        {game.wordCount === 2 && <strong> · 2 palavras na TV!</strong>}
+        {game.wordCount > 1 && <strong> · {game.wordCount} palavras na TV!</strong>}
       </p>
 
       {/* Forca e palavra ficam só na TV; no celular, só os controles. */}
@@ -101,8 +101,8 @@ export default function HangmanPhone({ game, players, myId, onAction }: Props) {
               value={wordGuess}
               onChange={(e) => setWordGuess(e.target.value.toUpperCase().slice(0, 24))}
               placeholder={
-              game.wordCount === 2
-                ? 'Chutar as 2 palavras (+50)'
+              game.wordCount > 1
+                ? `Chutar as ${game.wordCount} palavras (+50)`
                 : 'Chutar a palavra inteira (+50)'
             }
               autoCapitalize="characters"

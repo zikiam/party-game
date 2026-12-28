@@ -10,10 +10,11 @@ import type { GameAction, Player } from '../lib/types'
  * errar desenha uma parte no próprio boneco e passa a vez. Com 6 erros o
  * jogador é enforcado e fica fora até a próxima rodada.
  *
- * Em 1/3 das rodadas (sorteio a cada rodada) vêm DUAS palavras
- * relacionadas (mesma categoria), uma abaixo da outra na TV, para
- * descobrir ao mesmo tempo: a letra vale para as duas. Palavras não
- * repetem entre rodadas até o banco quase esgotar.
+ * Cada rodada sorteia o tipo com a mesma probabilidade (1/3 para
+ * cada): uma palavra, DUAS palavras relacionadas ou TRÊS palavras
+ * relacionadas (mesma categoria), empilhadas uma abaixo da outra na
+ * TV, para descobrir ao mesmo tempo: a letra vale para todas.
+ * Palavras não repetem entre rodadas até o banco quase esgotar.
  */
 
 export const MAX_ERRORS = 6
@@ -148,7 +149,7 @@ export interface HangmanState {
   game: 'forca'
   round: number
   phase: HangmanPhase
-  /** 1 palavra, ou 2 relacionadas empilhadas na TV. */
+  /** 1, 2 ou 3 palavras relacionadas empilhadas na TV. */
   words: string[]
   category: string
   /** Palavras já usadas nas rodadas anteriores (sem repetir). */
@@ -220,23 +221,26 @@ export function isHangmanPublicState(value: unknown): value is HangmanPublicStat
   )
 }
 
-/** Probabilidade de a rodada vir com 2 palavras empilhadas. */
-export const DOUBLE_WORD_CHANCE = 1 / 3
+/** Cada tipo de rodada (1, 2 ou 3 palavras) tem 1/3 de chance. */
+export const WORD_COUNT_CHANCE = 1 / 3
 
 function pickWords(usedWords: string[]): { words: string[]; category: string } {
   const fresh = WORDS.filter((entry) => !usedWords.includes(entry.word))
   const pool = fresh.length >= 12 ? fresh : WORDS
-  const double = Math.random() < DOUBLE_WORD_CHANCE
-  if (double) {
-    // Duas palavras relacionadas: mesma categoria.
+  const roll = Math.random()
+  const count = roll < WORD_COUNT_CHANCE ? 1 : roll < WORD_COUNT_CHANCE * 2 ? 2 : 3
+  if (count > 1) {
+    // Palavras relacionadas: mesma categoria, todas distintas.
     const categories = [...new Set(pool.map((entry) => entry.category))]
     const category =
       categories[Math.floor(Math.random() * categories.length)]
-    const options = pool.filter((entry) => entry.category === category)
-    const first = options[Math.floor(Math.random() * options.length)]
-    const rest = options.filter((entry) => entry.word !== first.word)
-    const second = rest[Math.floor(Math.random() * rest.length)]
-    if (second) return { words: [first.word, second.word], category }
+    const options = [...pool.filter((entry) => entry.category === category)]
+    const words: string[] = []
+    while (words.length < count && options.length > 0) {
+      const index = Math.floor(Math.random() * options.length)
+      words.push(options.splice(index, 1)[0].word)
+    }
+    if (words.length === count) return { words, category }
   }
   const entry = pool[Math.floor(Math.random() * pool.length)]
   return { words: [entry.word], category: entry.category }
@@ -255,7 +259,11 @@ export function createRound(options: {
     options.players.find((p) => p.id === options.currentPlayerId) ??
     options.players[0]
   const doubleNote =
-    words.length === 2 ? ' Rodada dupla: duas palavras relacionadas!' : ''
+    words.length === 2
+      ? ' Rodada dupla: duas palavras relacionadas!'
+      : words.length === 3
+        ? ' Rodada tripla: três palavras relacionadas!'
+        : ''
   return {
     game: 'forca',
     round: options.round,
@@ -371,7 +379,7 @@ export function applyGuess(
       next.phase = 'round-over'
       next.winnerId = null
       next.currentPlayerId = null
-      next.lastMessage += ` Todos foram enforcados! ${next.words.length === 2 ? 'As palavras eram' : 'A palavra era'} ${joinedWords(next)}.`
+      next.lastMessage += ` Todos foram enforcados! ${next.words.length > 1 ? 'As palavras eram' : 'A palavra era'} ${joinedWords(next)}.`
     } else {
       next.currentPlayerId = nextId
       if (nextId !== playerId) {
@@ -397,7 +405,7 @@ export function applyGuess(
         addPoints(POINTS_COMPLETING_WORD)
         next.phase = 'round-over'
         next.winnerId = playerId
-        next.lastMessage = `${player.name} completou ${next.words.length === 2 ? 'as palavras' : 'a palavra'} ${joinedWords(next)}! +${POINTS_COMPLETING_WORD} de bônus. 🏆`
+        next.lastMessage = `${player.name} completou ${next.words.length > 1 ? 'as palavras' : 'a palavra'} ${joinedWords(next)}! +${POINTS_COMPLETING_WORD} de bônus. 🏆`
       } else {
         // Acertou: continua jogando.
         next.lastMessage = `${player.name} acertou a letra ${letter}! +${points} pontos. Joga de novo! 🎯`
@@ -413,14 +421,20 @@ export function applyGuess(
   // Chute da palavra inteira
   const guess = normalize(action.word)
   if (!guess || next.wrongWordGuesses.includes(guess)) return null
+  const guessWords = action.word
+    .split(/[^A-Za-zÀ-ÿ]+/)
+    .map((part) => normalize(part))
+    .filter(Boolean)
+    .sort()
+    .join('')
   if (
     guess === next.words.join('') ||
-    guess === [...next.words].reverse().join('')
+    guessWords === [...next.words].sort().join('')
   ) {
     addPoints(POINTS_WORD_GUESS)
     next.phase = 'round-over'
     next.winnerId = playerId
-    next.lastMessage = `${player.name} chutou ${next.words.length === 2 ? 'as palavras' : 'a palavra inteira'}: ${joinedWords(next)}! +${POINTS_WORD_GUESS} pontos. 🏆`
+    next.lastMessage = `${player.name} chutou ${next.words.length > 1 ? 'as palavras' : 'a palavra inteira'}: ${joinedWords(next)}! +${POINTS_WORD_GUESS} pontos. 🏆`
   } else {
     next.wrongWordGuesses.push(guess)
     next.lastMessage = `${player.name} chutou “${guess}”… não é essa. ❌`
