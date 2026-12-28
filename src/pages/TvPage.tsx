@@ -1611,6 +1611,50 @@ export default function TvPage() {
                         aria-label="Ordem dos jogadores no sentido do jogo"
                       >
                         <div className="uno-circle">
+                          <svg
+                            className="uno-circle-arrows"
+                            viewBox="0 0 320 320"
+                            aria-hidden="true"
+                          >
+                            {game.playerIds.map((id, index) => {
+                              const n = game.playerIds.length
+                              const segment = (2 * Math.PI) / n
+                              const margin = Math.min(
+                                0.5,
+                                segment * 0.24,
+                              )
+                              const a0 =
+                                index * segment - Math.PI / 2
+                              const dir = game.direction
+                              const start = a0 + dir * margin
+                              const end =
+                                a0 + dir * (segment - margin)
+                              const r = 146
+                              const sx = 160 + Math.cos(start) * r
+                              const sy = 160 + Math.sin(start) * r
+                              const ex = 160 + Math.cos(end) * r
+                              const ey = 160 + Math.sin(end) * r
+                              const tx = -Math.sin(end) * dir
+                              const ty = Math.cos(end) * dir
+                              const px = -ty
+                              const py = tx
+                              const tip = `${ex + tx * 26},${ey + ty * 26}`
+                              const b1 = `${ex + px * 15},${ey + py * 15}`
+                              const b2 = `${ex - px * 15},${ey - py * 15}`
+                              return (
+                                <g key={`arrow-${id}`}>
+                                  <path
+                                    d={`M ${sx} ${sy} A ${r} ${r} 0 0 ${dir === 1 ? 1 : 0} ${ex} ${ey}`}
+                                    className="uno-circle-arc"
+                                  />
+                                  <polygon
+                                    points={`${tip} ${b1} ${b2}`}
+                                    className="uno-circle-arrowhead"
+                                  />
+                                </g>
+                              )
+                            })}
+                          </svg>
                           <div className="uno-circle-center">
                             <span className="uno-circle-arrow">
                               {game.direction === 1 ? '↻' : '↺'}
