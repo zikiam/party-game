@@ -2703,3 +2703,20 @@ button.uno-card { cursor: pointer; transition: transform 0.15s ease, filter 0.15
   margin-top: 0.6rem;
   font-weight: 700;
 }
+
+.senha-individual-ranking {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  align-items: center;
+  justify-content: center;
+  margin-top: 0.8rem;
+}
+
+.senha-ranking-item {
+  padding: 0.35rem 0.8rem;
+  border-radius: 999px;
+  background: var(--card);
+  border: 1px solid var(--card-border);
+  font-weight: 700;
+}

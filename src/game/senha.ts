@@ -5,6 +5,7 @@ import type { Player } from '../lib/types'
  * papéis de Dica/Adivinhador alternam a cada turno da dupla,
  * 2 pulos por turno e meta de 10 pontos. A senha ativa só é enviada
  * ao celular do jogador Dica — nunca para a TV nem para os outros.
+ * Ranking individual: +1 para o Adivinhador a cada palavra acertada.
  */
 
 export const SENHA_TURN_SECONDS = 60
@@ -95,6 +96,8 @@ export interface SenhaState {
   turnCorrect: number
   teamScores: Record<SenhaTeam, number>
   scores: Record<string, number>
+  /** Palavras acertadas por jogador (ranking individual da partida). */
+  individualScores: Record<string, number>
   history: SenhaHistoryEntry[]
   endsAt: number
   winnerTeam: SenhaTeam | null
@@ -119,6 +122,7 @@ export interface SenhaPublicState {
   turnCorrect: number
   teamScores: Record<SenhaTeam, number>
   scores: Record<string, number>
+  individualScores: Record<string, number>
   history: SenhaHistoryEntry[]
   endsAt: number
   winnerTeam: SenhaTeam | null
@@ -190,6 +194,7 @@ export function createSenhaMatch(options: {
     turnCorrect: 0,
     teamScores: { A: 0, B: 0 },
     scores: { ...options.scores },
+    individualScores: Object.fromEntries(players.map((p) => [p.id, 0])),
     history: [],
     endsAt: Date.now() + SENHA_TURN_SECONDS * 1000,
     winnerTeam: null,
@@ -219,6 +224,7 @@ export function toSenhaPublicState(
     turnCorrect: state.turnCorrect,
     teamScores: state.teamScores,
     scores: state.scores,
+    individualScores: state.individualScores,
     history: state.history,
     endsAt: state.endsAt,
     winnerTeam: state.winnerTeam,
@@ -269,6 +275,11 @@ export function applySenhaCorrect(
   for (const id of state.teams[state.activeTeam]) {
     scores[id] = (scores[id] ?? 0) + 1
   }
+  const guesserId = guesserIdOf(state)
+  const individualScores = {
+    ...state.individualScores,
+    [guesserId]: (state.individualScores[guesserId] ?? 0) + 1,
+  }
   const history = [
     ...state.history,
     { team: state.activeTeam, word: state.word, result: 'correct' as const },
@@ -279,6 +290,7 @@ export function applySenhaCorrect(
       phase: 'round-over',
       teamScores,
       scores,
+      individualScores,
       history,
       winnerTeam: state.activeTeam,
       lastMessage: `🏆 A Dupla ${state.activeTeam} atingiu ${SENHA_TARGET_POINTS} pontos e venceu o Mega Senha!`,
@@ -290,6 +302,7 @@ export function applySenhaCorrect(
     ...state,
     teamScores,
     scores,
+    individualScores,
     history,
     turnCorrect: state.turnCorrect + 1,
     category: drawn.category,

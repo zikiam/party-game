@@ -35,6 +35,21 @@ export default function SenhaPhone({ game, players, myId, onAction }: Props) {
         )}
       </p>
 
+      <p className="muted center">
+        🏅 Ranking individual:{' '}
+        {[...game.playerIds]
+          .sort(
+            (a, b) =>
+              (game.individualScores[b] ?? 0) -
+              (game.individualScores[a] ?? 0),
+          )
+          .map(
+            (id, index) =>
+              `${index + 1}º ${nameOf(id)?.avatar ?? ''} ${nameOf(id)?.name ?? '—'} ${game.individualScores[id] ?? 0}`,
+          )
+          .join(' · ')}
+      </p>
+
       {over ? (
         <p className="phone-big">
           🏆 A Dupla {game.winnerTeam} venceu! Veja o pódio na TV.

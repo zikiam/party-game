@@ -2105,6 +2105,29 @@ export default function TvPage() {
                       ))}
                     </div>
 
+                    <div
+                      className="senha-individual-ranking"
+                      aria-label="Ranking individual"
+                    >
+                      <strong>🏅 Ranking individual</strong>
+                      {[...game.playerIds]
+                        .sort(
+                          (a, b) =>
+                            (game.individualScores[b] ?? 0) -
+                            (game.individualScores[a] ?? 0),
+                        )
+                        .map((id, index) => {
+                          const player = players.find((pl) => pl.id === id)
+                          return (
+                            <span key={id} className="senha-ranking-item">
+                              {index + 1}º {player?.avatar}{' '}
+                              {player?.name ?? '—'} ·{' '}
+                              {game.individualScores[id] ?? 0} palavra(s)
+                            </span>
+                          )
+                        })}
+                    </div>
+
                     {game.phase === 'playing' && (
                       <div className="senha-tv-info">
                         <span className="quem-category-chip">
