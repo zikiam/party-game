@@ -1606,40 +1606,56 @@ export default function TvPage() {
                         </div>
                       </div>
 
-                      <aside className="uno-side-panel" aria-label="Cartas de cada jogador">
-                        {[...game.playerIds]
-                          .sort(
-                            (a, b) =>
-                              (game.hands[a]?.length ?? 0) -
-                              (game.hands[b]?.length ?? 0),
-                          )
-                          .map((id, index) => {
+                      <aside
+                        className="uno-circle-panel"
+                        aria-label="Ordem dos jogadores no sentido do jogo"
+                      >
+                        <div className="uno-circle">
+                          <div className="uno-circle-center">
+                            <span className="uno-circle-arrow">
+                              {game.direction === 1 ? '↻' : '↺'}
+                            </span>
+                            <span className="muted">
+                              {game.direction === 1
+                                ? 'horário'
+                                : 'anti-horário'}
+                            </span>
+                          </div>
+                          {game.playerIds.map((id, index) => {
                             const player = players.find((pl) => pl.id === id)
                             const count = game.hands[id]?.length ?? 0
                             const isTurn =
                               game.phase === 'playing' &&
                               game.currentPlayerId === id
+                            const angle =
+                              (index / game.playerIds.length) * 2 * Math.PI -
+                              Math.PI / 2
+                            const x = 50 + Math.cos(angle) * 38
+                            const y = 50 + Math.sin(angle) * 38
                             return (
                               <div
                                 key={id}
-                                className={`uno-side-row ${isTurn ? 'uno-side-row-turn' : ''}`}
+                                className={`uno-circle-seat ${isTurn ? 'uno-circle-seat-turn' : ''}`}
                                 style={
-                                  player
-                                    ? ({ '--player-color': player.color } as React.CSSProperties)
-                                    : undefined
+                                  {
+                                    left: `${x}%`,
+                                    top: `${y}%`,
+                                    '--player-color': player?.color,
+                                  } as React.CSSProperties
                                 }
                               >
-                                <span>
-                                  {game.phase === 'round-over'
-                                    ? `${index + 1}º `
-                                    : ''}
+                                <span className="uno-circle-name">
                                   {player?.avatar} {player?.name ?? '—'}
                                   {isTurn ? ' 🎯' : ''}
                                   {game.winnerId === id ? ' 🏆' : ''}
                                 </span>
                                 <strong>
                                   🃏 {count}
-                                  {count === 1 ? (game.unoCalledIds.includes(id) ? ' 📣 UNO!' : ' ⚠️ sem marcar UNO') : ''}
+                                  {count === 1
+                                    ? game.unoCalledIds.includes(id)
+                                      ? ' 📣 UNO!'
+                                      : ' ⚠️'
+                                    : ''}
                                 </strong>
                                 <span className="muted">
                                   {game.scores[id] ?? 0} pts
@@ -1647,6 +1663,23 @@ export default function TvPage() {
                               </div>
                             )
                           })}
+                        </div>
+                        <p className="muted center uno-circle-order">
+                          {(game.direction === 1
+                            ? game.playerIds
+                            : [
+                                game.playerIds[0],
+                                ...game.playerIds.slice(1).reverse(),
+                              ]
+                          )
+                            .map(
+                              (id) =>
+                                players.find((pl) => pl.id === id)?.name ??
+                                '—',
+                            )
+                            .join(' ➜ ')}
+                          {' ➜ …'}
+                        </p>
                       </aside>
                     </div>
 

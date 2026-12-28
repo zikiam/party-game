@@ -2627,3 +2627,63 @@ button.uno-card { cursor: pointer; transition: transform 0.15s ease, filter 0.15
   gap: 0.7rem;
   justify-items: center;
 }
+
+.uno-circle-panel {
+  min-width: 320px;
+}
+
+.uno-circle {
+  position: relative;
+  width: 320px;
+  height: 320px;
+  margin: 0 auto;
+  border: 3px dashed rgba(255, 255, 255, 0.25);
+  border-radius: 50%;
+}
+
+.uno-circle-center {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  display: grid;
+  justify-items: center;
+  text-align: center;
+}
+
+.uno-circle-arrow {
+  font-size: 3.2rem;
+  line-height: 1;
+  color: var(--accent);
+  font-weight: 900;
+}
+
+.uno-circle-seat {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  display: grid;
+  justify-items: center;
+  gap: 0.05rem;
+  min-width: 104px;
+  padding: 0.45rem 0.6rem;
+  border-radius: 16px;
+  background: var(--card);
+  border: 2px solid var(--player-color, var(--card-border));
+  text-align: center;
+  white-space: nowrap;
+}
+
+.uno-circle-seat-turn {
+  border-color: var(--accent);
+  background: rgba(255, 179, 64, 0.22);
+  box-shadow: 0 0 0 3px rgba(255, 179, 64, 0.45);
+}
+
+.uno-circle-name {
+  font-weight: 800;
+}
+
+.uno-circle-order {
+  margin-top: 0.6rem;
+  font-weight: 700;
+}

@@ -409,12 +409,11 @@ export function applyUnoPlay(
   if (!card || !isPlayable(state, card)) return null
   const needsColor = card.color === 'wild'
   if (needsColor && !chosenColor) return null
+  // Trocar as Mãos: alvo é opcional — sem alvo, só muda a cor.
   if (
     card.kind === 'swap' &&
-    hand.length > 1 &&
-    (!swapTargetId ||
-      swapTargetId === playerId ||
-      !state.playerIds.includes(swapTargetId))
+    swapTargetId &&
+    (swapTargetId === playerId || !state.playerIds.includes(swapTargetId))
   ) {
     return null
   }
@@ -480,14 +479,18 @@ export function applyUnoPlay(
       effect = ` Cor ativa: ${colorName(activeColor)}.`
       break
     case 'swap': {
-      const target = players.find((p) => p.id === swapTargetId)
-      const myHand = hands[playerId]
-      hands = {
-        ...hands,
-        [playerId]: hands[swapTargetId!],
-        [swapTargetId!]: myHand,
+      if (swapTargetId) {
+        const target = players.find((p) => p.id === swapTargetId)
+        const myHand = hands[playerId]
+        hands = {
+          ...hands,
+          [playerId]: hands[swapTargetId],
+          [swapTargetId]: myHand,
+        }
+        effect = ` 🔀 ${name} trocou de mão com ${target?.name ?? 'outro jogador'}! Cor ativa: ${colorName(activeColor)}.`
+      } else {
+        effect = ` 🔀 ${name} não trocou de mão, só mudou a cor ativa para ${colorName(activeColor)}.`
       }
-      effect = ` 🔀 ${name} trocou de mão com ${target?.name ?? 'outro jogador'}! Cor ativa: ${colorName(activeColor)}.`
       break
     }
     default:
