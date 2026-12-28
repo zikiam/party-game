@@ -1193,6 +1193,7 @@ export default function TvPage() {
         round: current.round + 1,
         players: matchPlayers,
         scores: current.scores,
+        individualScores: current.individualScores,
       })
       if (match) updateGame(match)
       return

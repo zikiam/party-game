@@ -5,7 +5,8 @@ import type { Player } from '../lib/types'
  * papéis de Dica/Adivinhador alternam a cada turno da dupla,
  * 2 pulos por turno e meta de 10 pontos. A senha ativa só é enviada
  * ao celular do jogador Dica — nunca para a TV nem para os outros.
- * Ranking individual: +1 para o Adivinhador a cada palavra acertada.
+ * Ranking individual: +1 para os dois integrantes da dupla a cada
+ * palavra acertada, acumulando entre partidas (duplas novas).
  */
 
 export const SENHA_TURN_SECONDS = 60
@@ -166,6 +167,7 @@ export function createSenhaMatch(options: {
   round: number
   players: Player[]
   scores: Record<string, number>
+  individualScores?: Record<string, number>
 }): SenhaState | null {
   const players = options.players.slice(0, 4)
   if (players.length < 4) return null
@@ -194,7 +196,9 @@ export function createSenhaMatch(options: {
     turnCorrect: 0,
     teamScores: { A: 0, B: 0 },
     scores: { ...options.scores },
-    individualScores: Object.fromEntries(players.map((p) => [p.id, 0])),
+    individualScores: Object.fromEntries(
+      players.map((p) => [p.id, options.individualScores?.[p.id] ?? 0]),
+    ),
     history: [],
     endsAt: Date.now() + SENHA_TURN_SECONDS * 1000,
     winnerTeam: null,
@@ -275,10 +279,9 @@ export function applySenhaCorrect(
   for (const id of state.teams[state.activeTeam]) {
     scores[id] = (scores[id] ?? 0) + 1
   }
-  const guesserId = guesserIdOf(state)
-  const individualScores = {
-    ...state.individualScores,
-    [guesserId]: (state.individualScores[guesserId] ?? 0) + 1,
+  const individualScores = { ...state.individualScores }
+  for (const id of state.teams[state.activeTeam]) {
+    individualScores[id] = (individualScores[id] ?? 0) + 1
   }
   const history = [
     ...state.history,
