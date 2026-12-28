@@ -43,7 +43,7 @@ import {
   type RoomState,
 } from '../lib/types'
 
-const AVATARS = ['😈', '🤖', '👻', '😎', '🐶', '🐱', '🐻', '🦁', '🐼', '🐯', '🦅', '🦄', '😇', '🥷🏻', '🚀']
+const AVATARS = ['😈', '🤖', '👻', '😎', '🐶', '🐱', '🐻', '🦁', '🐼', '🐯', '🦅', '🦄', '😇', '🥷', '🚀']
 const COLORS = [
   '#ff5d8f',
   '#ffb340',
@@ -60,7 +60,16 @@ type Step = 'profile' | 'in-room'
 function loadProfile() {
   try {
     const raw = localStorage.getItem('party:profile')
-    if (raw) return JSON.parse(raw) as { name: string; avatar: string; color: string }
+    if (raw) {
+      const saved = JSON.parse(raw) as {
+        name: string
+        avatar: string
+        color: string
+      }
+      // O ninja com tom de pele (🥷 + modificador) bugava na TV.
+      saved.avatar = saved.avatar.replace('🥷🏻', '🥷')
+      return saved
+    }
   } catch {
     /* perfil corrompido: começa do zero */
   }

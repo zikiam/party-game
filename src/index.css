@@ -2704,19 +2704,9 @@ button.uno-card { cursor: pointer; transition: transform 0.15s ease, filter 0.15
   font-weight: 700;
 }
 
-.senha-individual-ranking {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-  align-items: center;
-  justify-content: center;
-  margin-top: 0.8rem;
-}
 
-.senha-ranking-item {
-  padding: 0.35rem 0.8rem;
-  border-radius: 999px;
-  background: var(--card);
-  border: 1px solid var(--card-border);
-  font-weight: 700;
+.senha-ranking-list {
+  width: min(430px, 92%);
+  margin: 0.9rem auto 0;
+  text-align: left;
 }

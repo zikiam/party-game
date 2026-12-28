@@ -129,7 +129,7 @@ import {
 
 const CODE_KEY = 'party:host-code'
 
-const BOT_AVATARS = ['😈', '🤖', '👻', '😎', '🐶', '🐱', '🐻', '🦁', '🐼', '🐯', '🦅', '🦄', '😇', '🥷🏻', '🚀']
+const BOT_AVATARS = ['😈', '🤖', '👻', '😎', '🐶', '🐱', '🐻', '🦁', '🐼', '🐯', '🦅', '🦄', '😇', '🥷', '🚀']
 const BOT_COLORS = [
   '#ff5d8f', '#ffb340', '#ffd93d', '#6bcb77',
   '#4cc9f0', '#4361ee', '#9b5de5', '#f15bb5',
@@ -2105,27 +2105,21 @@ export default function TvPage() {
                       ))}
                     </div>
 
-                    <div
-                      className="senha-individual-ranking"
-                      aria-label="Ranking individual"
-                    >
-                      <strong>🏅 Ranking individual</strong>
-                      {[...game.playerIds]
-                        .sort(
-                          (a, b) =>
-                            (game.individualScores[b] ?? 0) -
-                            (game.individualScores[a] ?? 0),
-                        )
-                        .map((id, index) => {
-                          const player = players.find((pl) => pl.id === id)
-                          return (
-                            <span key={id} className="senha-ranking-item">
-                              {index + 1}º {player?.avatar}{' '}
-                              {player?.name ?? '—'} ·{' '}
-                              {game.individualScores[id] ?? 0} palavra(s)
-                            </span>
-                          )
-                        })}
+                    <div className="senha-ranking-list">
+                      <Scoreboard
+                        players={players.filter((pl) =>
+                          game.playerIds.includes(pl.id),
+                        )}
+                        scores={game.individualScores}
+                        currentPlayerId={
+                          game.phase === 'playing'
+                            ? game.teams[game.activeTeam][
+                                1 - game.dicaIndex[game.activeTeam]
+                              ]
+                            : null
+                        }
+                        compact
+                      />
                     </div>
 
                     {game.phase === 'playing' && (
