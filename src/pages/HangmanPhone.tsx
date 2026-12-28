@@ -1,5 +1,4 @@
 import { useState } from 'react'
-import HangmanFigure from '../components/HangmanFigure'
 import Scoreboard from '../components/Scoreboard'
 import type { HangmanPublicState } from '../game/hangman'
 import type { GameAction, Player } from '../lib/types'
@@ -34,16 +33,8 @@ export default function HangmanPhone({ game, players, myId, onAction }: Props) {
         🪢 Forca · Rodada {game.round} · Dica: <strong>{game.category}</strong>
       </p>
 
-      <div className="word-slots word-slots-phone" aria-label="Palavra secreta">
-        {game.maskedWord.map((letter, i) => (
-          <span key={i} className={`word-slot ${letter ? 'word-slot-filled' : ''}`}>
-            {letter ?? ''}
-          </span>
-        ))}
-      </div>
-
+      {/* Forca e palavra ficam só na TV; no celular, só os controles. */}
       <div className="phone-figure">
-        <HangmanFigure errors={myErrors} />
         <p className="muted center">
           Seu boneco: {myErrors}/{game.maxErrors} erros
           {game.wrongLetters.length > 0 && <> · Erradas: {game.wrongLetters.join(' ')}</>}
@@ -73,8 +64,7 @@ export default function HangmanPhone({ game, players, myId, onAction }: Props) {
               : 'Todos foram enforcados! 😵'}
           </p>
           <p className="muted center">
-            A palavra era <strong>{game.revealedWord}</strong>. Aguardando a TV iniciar a
-            próxima rodada…
+            Aguardando a TV iniciar a próxima rodada…
           </p>
         </>
       )}
