@@ -473,7 +473,7 @@ export default function TvPage() {
               phase: 'round-over',
               currentPlayerId: null,
               winnerId: null,
-              lastMessage: `Ninguém restou na disputa. A palavra era ${current.word}.`,
+              lastMessage: `Ninguém restou na disputa. ${current.words.length === 2 ? 'As palavras eram' : 'A palavra era'} ${current.words.join(' + ')}.`,
             },
       )
     }
@@ -1096,7 +1096,6 @@ export default function TvPage() {
         players: playersRef.current,
         scores: {},
         currentPlayerId: playersRef.current[0]?.id ?? null,
-        previousWord: null,
       }),
     )
   }
@@ -1257,7 +1256,7 @@ export default function TvPage() {
         scores: current.scores,
         // A próxima rodada começa com o jogador seguinte ao da vez atual.
         currentPlayerId: nextPlayerId(playersRef.current, current.currentPlayerId),
-        previousWord: current.word,
+        previousUsedWords: current.usedWords,
       }),
     )
   }
@@ -2439,19 +2438,27 @@ export default function TvPage() {
                 <div className="tv-game-center tv-game-center-forca">
                   <p className="game-category">
                     🪢 Jogo da Forca · Rodada {game.round} · Dica: <strong>{game.category}</strong>
+                    {game.words.length === 2 && (
+                      <strong> · Rodada dupla: 2 palavras!</strong>
+                    )}
                   </p>
-                  <div className="word-slots" aria-label="Palavra secreta">
-                    {toPublicState(game).maskedWord.map((letter, i) => (
-                      <span
-                        key={i}
-                        className={`word-slot ${letter ? 'word-slot-filled' : ''} ${
-                          game.phase === 'round-over' && !game.usedLetters.includes(game.word[i])
-                            ? 'word-slot-revealed'
-                            : ''
-                        }`}
-                      >
-                        {letter ?? ''}
-                      </span>
+                  <div className="word-lines" aria-label="Palavras secretas">
+                    {toPublicState(game).maskedWords.map((line, lineIndex) => (
+                      <div key={lineIndex} className="word-slots">
+                        {line.map((letter, i) => (
+                          <span
+                            key={i}
+                            className={`word-slot ${letter ? 'word-slot-filled' : ''} ${
+                              game.phase === 'round-over' &&
+                              !game.usedLetters.includes(game.words[lineIndex][i])
+                                ? 'word-slot-revealed'
+                                : ''
+                            }`}
+                          >
+                            {letter ?? ''}
+                          </span>
+                        ))}
+                      </div>
                     ))}
                   </div>
 

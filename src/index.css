@@ -2621,3 +2621,9 @@ button.uno-card { cursor: pointer; transition: transform 0.15s ease, filter 0.15
   opacity: 0.75;
   filter: saturate(0.4);
 }
+
+.word-lines {
+  display: grid;
+  gap: 0.7rem;
+  justify-items: center;
+}

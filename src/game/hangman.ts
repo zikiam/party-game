@@ -9,6 +9,11 @@ import type { GameAction, Player } from '../lib/types'
  * todos, mas cada jogador tem o SEU boneco. Acertar a letra mantém a vez;
  * errar desenha uma parte no próprio boneco e passa a vez. Com 6 erros o
  * jogador é enforcado e fica fora até a próxima rodada.
+ *
+ * Em 1/3 das rodadas (sorteio a cada rodada) vêm DUAS palavras
+ * relacionadas (mesma categoria), uma abaixo da outra na TV, para
+ * descobrir ao mesmo tempo: a letra vale para as duas. Palavras não
+ * repetem entre rodadas até o banco quase esgotar.
  */
 
 export const MAX_ERRORS = 6
@@ -21,64 +26,120 @@ interface WordEntry {
   category: string
 }
 
-/** Lista fixa de 50 palavras para testar (sem acento, teclado A-Z). */
-export const WORDS: WordEntry[] = [
-  // Animais
-  { word: 'ELEFANTE', category: 'Animal' },
-  { word: 'GIRAFA', category: 'Animal' },
-  { word: 'TARTARUGA', category: 'Animal' },
-  { word: 'BORBOLETA', category: 'Animal' },
-  { word: 'CACHORRO', category: 'Animal' },
-  { word: 'GOLFINHO', category: 'Animal' },
-  { word: 'PINGUIM', category: 'Animal' },
-  { word: 'CORUJA', category: 'Animal' },
-  { word: 'CAVALO', category: 'Animal' },
-  { word: 'MACACO', category: 'Animal' },
-  // Comidas
-  { word: 'CHOCOLATE', category: 'Comida' },
-  { word: 'PIPOCA', category: 'Comida' },
-  { word: 'ABACAXI', category: 'Comida' },
-  { word: 'MORANGO', category: 'Comida' },
-  { word: 'LASANHA', category: 'Comida' },
-  { word: 'BRIGADEIRO', category: 'Comida' },
-  { word: 'MELANCIA', category: 'Comida' },
-  { word: 'QUEIJO', category: 'Comida' },
-  { word: 'BANANA', category: 'Comida' },
-  { word: 'SORVETE', category: 'Comida' },
-  // Objetos
-  { word: 'COMPUTADOR', category: 'Objeto' },
-  { word: 'BICICLETA', category: 'Objeto' },
-  { word: 'GUITARRA', category: 'Objeto' },
-  { word: 'RELOGIO', category: 'Objeto' },
-  { word: 'TELEFONE', category: 'Objeto' },
-  { word: 'MOCHILA', category: 'Objeto' },
-  { word: 'TESOURA', category: 'Objeto' },
-  { word: 'JANELA', category: 'Objeto' },
-  { word: 'CADEIRA', category: 'Objeto' },
-  { word: 'ESPELHO', category: 'Objeto' },
-  // Natureza e lugares
-  { word: 'MONTANHA', category: 'Natureza' },
-  { word: 'FLORESTA', category: 'Natureza' },
-  { word: 'PRAIA', category: 'Lugar' },
-  { word: 'DESERTO', category: 'Natureza' },
-  { word: 'CACHOEIRA', category: 'Natureza' },
-  { word: 'VULCAO', category: 'Natureza' },
-  { word: 'PLANETA', category: 'Natureza' },
-  { word: 'ESTRELA', category: 'Natureza' },
-  { word: 'OCEANO', category: 'Natureza' },
-  { word: 'ARCOIRIS', category: 'Natureza' },
-  // Pessoas, festa e aventura
-  { word: 'BOMBEIRO', category: 'Profissão' },
-  { word: 'PROFESSOR', category: 'Profissão' },
-  { word: 'MEDICO', category: 'Profissão' },
-  { word: 'PILOTO', category: 'Profissão' },
-  { word: 'ARTISTA', category: 'Profissão' },
-  { word: 'FUTEBOL', category: 'Esporte' },
-  { word: 'CARNAVAL', category: 'Festa' },
-  { word: 'BIBLIOTECA', category: 'Lugar' },
-  { word: 'FOGUETE', category: 'Aventura' },
-  { word: 'TESOURO', category: 'Aventura' },
-]
+const BANK: Record<string, string[]> = {
+  Animal: [
+    'ELEFANTE', 'GIRAFA', 'TARTARUGA', 'BORBOLETA', 'CACHORRO', 'GOLFINHO',
+    'PINGUIM', 'CORUJA', 'CAVALO', 'MACACO', 'LEAO', 'TIGRE', 'ZEBRA',
+    'HIPOPOTAMO', 'RINOCERONTE', 'CANGURU', 'PANDA', 'LOBO', 'RAPOSA',
+    'COELHO', 'GATO', 'GALINHA', 'PATO', 'SAPO', 'COBRA', 'JACARE',
+    'TUBARAO', 'BALEIA', 'POLVO', 'ARANHA', 'ABELHA', 'FORMIGA',
+    'MOSQUITO', 'URSO', 'VEADO', 'ESQUILO', 'CASTOR', 'FLAMINGO',
+    'AVESTRUZ', 'MORCEGO',
+  ],
+  Comida: [
+    'CHOCOLATE', 'PIPOCA', 'ABACAXI', 'MORANGO', 'LASANHA', 'BRIGADEIRO',
+    'MELANCIA', 'QUEIJO', 'BANANA', 'SORVETE', 'PIZZA', 'HAMBURGUER',
+    'MACARRAO', 'FEIJOADA', 'CHURRASCO', 'SALADA', 'SANDUICHE', 'BOLO',
+    'BISCOITO', 'PUDIM', 'TAPIOCA', 'COXINHA', 'PASTEL', 'ESFIHA',
+    'LARANJA', 'MACA', 'UVA', 'PERA', 'MANGA', 'LIMAO', 'ABACATE',
+    'CENOURA', 'BATATA', 'TOMATE', 'CEBOLA', 'ALFACE', 'ARROZ', 'FEIJAO',
+    'FAROFA', 'VITAMINA',
+  ],
+  Objeto: [
+    'COMPUTADOR', 'BICICLETA', 'GUITARRA', 'RELOGIO', 'TELEFONE', 'MOCHILA',
+    'TESOURA', 'JANELA', 'CADEIRA', 'ESPELHO', 'MESA', 'SOFA', 'CAMA',
+    'LAMPADA', 'GELADEIRA', 'FOGAO', 'TELEVISAO', 'RADIO', 'CAMERA',
+    'OCULOS', 'CHAVE', 'LIVRO', 'CADERNO', 'LAPIS', 'CANETA', 'BORRACHA',
+    'REGUA', 'MARTELO', 'PARAFUSO', 'VASSOURA', 'BALDE', 'GARRAFA',
+    'PRATO', 'COPO', 'GARFO', 'FACA', 'COLHER', 'PANELA', 'CHUVEIRO',
+    'TOALHA',
+  ],
+  Natureza: [
+    'MONTANHA', 'FLORESTA', 'DESERTO', 'CACHOEIRA', 'VULCAO', 'PLANETA',
+    'ESTRELA', 'OCEANO', 'ARCOIRIS', 'RIO', 'LAGO', 'ILHA', 'VALE',
+    'CAVERNA', 'PEDRA', 'AREIA', 'NEVE', 'CHUVA', 'VENTO', 'TROVAO',
+    'RELAMPAGO', 'NUVEM', 'SOL', 'LUA', 'COMETA', 'METEORO', 'GALAXIA',
+    'UNIVERSO', 'ARVORE', 'FLOR', 'FOLHA', 'SEMENTE', 'RAIZ', 'GRAMA',
+    'JARDIM', 'BOSQUE', 'PANTANO', 'GELEIRA', 'AURORA', 'ECLIPSE',
+  ],
+  Lugar: [
+    'PRAIA', 'BIBLIOTECA', 'ESCOLA', 'HOSPITAL', 'MERCADO', 'PADARIA',
+    'FARMACIA', 'CINEMA', 'TEATRO', 'MUSEU', 'PARQUE', 'PRACA', 'IGREJA',
+    'CASTELO', 'FAZENDA', 'CIDADE', 'ALDEIA', 'PORTO', 'AEROPORTO',
+    'ESTACAO', 'PONTE', 'TORRE', 'FAROL', 'HOTEL', 'RESTAURANTE',
+    'SHOPPING', 'ESTADIO', 'ACADEMIA', 'OFICINA', 'CORREIO', 'BANCO',
+    'DELEGACIA', 'QUARTEL', 'UNIVERSIDADE', 'CRECHE', 'ASILO', 'CEMITERIO',
+    'ZOOLOGICO', 'AQUARIO', 'CIRCO',
+  ],
+  'Profissão': [
+    'BOMBEIRO', 'PROFESSOR', 'MEDICO', 'PILOTO', 'ARTISTA', 'POLICIAL',
+    'ENFERMEIRO', 'DENTISTA', 'ADVOGADO', 'ENGENHEIRO', 'ARQUITETO',
+    'COZINHEIRO', 'GARCOM', 'MOTORISTA', 'MECANICO', 'ELETRICISTA',
+    'ENCANADOR', 'PEDREIRO', 'CARPINTEIRO', 'FAZENDEIRO', 'PESCADOR',
+    'MARINHEIRO', 'ASTRONAUTA', 'CIENTISTA', 'JORNALISTA', 'FOTOGRAFO',
+    'MUSICO', 'CANTOR', 'ATOR', 'DANCARINO', 'ESCRITOR', 'POETA',
+    'PINTOR', 'ESCULTOR', 'JUIZ', 'PREFEITO', 'VEREADOR', 'DEPUTADO',
+    'SENADOR', 'PRESIDENTE',
+  ],
+  Esporte: [
+    'FUTEBOL', 'VOLEI', 'BASQUETE', 'TENIS', 'NATACAO', 'CICLISMO',
+    'CORRIDA', 'MARATONA', 'BOXE', 'JUDO', 'KARATE', 'ESGRIMA', 'GOLFE',
+    'SURFE', 'SKATE', 'PATINS', 'ESQUI', 'REMO', 'VELA', 'MERGULHO',
+    'ESCALADA', 'GINASTICA', 'ATLETISMO', 'HANDEBOL', 'RUGBI', 'BEISEBOL',
+    'SOFTBOL', 'BADMINTON', 'XADREZ', 'DAMAS', 'BILHAR', 'BOLICHE',
+    'ARCO', 'FLECHA', 'MEDALHA', 'TROFEU', 'CAMPEAO', 'TORCIDA',
+    'ARBITRO', 'GOLEIRO',
+  ],
+  Festa: [
+    'CARNAVAL', 'ANIVERSARIO', 'CASAMENTO', 'FORMATURA', 'NATAL',
+    'PASCOA', 'HALLOWEEN', 'FOGUEIRA', 'BALAO', 'CONFETE', 'SERPENTINA',
+    'FANTASIA', 'MASCARA', 'DESFILE', 'BLOCO', 'SAMBA', 'FORRO',
+    'QUADRILHA', 'ARRAIAL', 'PIPOCA', 'BRIGADEIRO', 'BOLO', 'VELA',
+    'PRESENTE', 'SURPRESA', 'DECORACAO', 'ILUMINACAO', 'PALCO', 'SHOW',
+    'CONCERTO', 'FESTIVAL', 'FEIRA', 'EXPOSICAO', 'LEILAO', 'BINGO',
+    'RIFA', 'SORTEIO', 'PREMIO', 'BRINDE', 'LEMBRANCA',
+  ],
+  Aventura: [
+    'FOGUETE', 'TESOURO', 'PIRATA', 'MAPA', 'BUSSOLA', 'MOCHILA',
+    'BARRACA', 'LANTERNA', 'CORDA', 'GANCHO', 'ILHA', 'NAVIO', 'VELA',
+    'ANCORA', 'LEME', 'MASTRO', 'CAVERNA', 'MISTERIO', 'ENIGMA', 'PISTA',
+    'SEGREDO', 'PORTAL', 'MAGIA', 'DRAGAO', 'UNICORNIO', 'FADA', 'BRUXA',
+    'FEITICO', 'POCAO', 'ESPADA', 'ESCUDO', 'ARMADURA', 'CASTELO',
+    'REINO', 'PRINCESA', 'PRINCIPE', 'CAVALEIRO', 'MISSAO', 'JORNADA',
+    'DESTINO',
+  ],
+  Transporte: [
+    'CARRO', 'ONIBUS', 'CAMINHAO', 'MOTO', 'BICICLETA', 'TREM', 'METRO',
+    'AVIAO', 'HELICOPTERO', 'BARCO', 'NAVIO', 'LANCHA', 'CANOA', 'JANGADA',
+    'SUBMARINO', 'FOGUETE', 'BALAO', 'DIRIGIVEL', 'TRATOR', 'AMBULANCIA',
+    'VIATURA', 'TAXI', 'CARROCA', 'CHARRETE', 'PATINETE', 'SKATE',
+    'PATINS', 'ELEVADOR', 'ESCADA', 'TELEFERICO', 'BONDE', 'CHARRETE',
+    'CARAVANA', 'EXPEDICAO', 'VIAGEM', 'ROTA', 'ESTRADA', 'RODOVIA',
+    'FERROVIA', 'HIDROVIA',
+  ],
+  'Música': [
+    'GUITARRA', 'VIOLAO', 'PIANO', 'BATERIA', 'FLAUTA', 'VIOLINO',
+    'TROMPETE', 'SAXOFONE', 'CLARINETE', 'HARPA', 'BANJO', 'CAVAQUINHO',
+    'PANDEIRO', 'TAMBOR', 'CHOCALHO', 'TRIANGULO', 'ACORDEAO', 'GAITA',
+    'ORGÃO', 'TECLADO', 'MICROFONE', 'CAIXA', 'AMPLIFICADOR', 'FONE',
+    'MELODIA', 'RITMO', 'HARMONIA', 'REFRAO', 'VERSO', 'CORO', 'ORQUESTRA',
+    'BANDA', 'DUPLA', 'TRIO', 'QUARTETO', 'SOLO', 'CONCERTO', 'FESTIVAL',
+    'PALCO',
+  ],
+}
+
+/** Banco de palavras (sem acento, teclado A-Z), por categoria. */
+export const WORDS: WordEntry[] = Object.entries(BANK).flatMap(
+  ([category, words]) =>
+    [...new Set(words)]
+      .map((word) =>
+        word
+          .normalize('NFD')
+          .replace(/[\u0300-\u036f]/g, '')
+          .toUpperCase(),
+      )
+      .map((word) => ({ word, category })),
+)
 
 export type HangmanPhase = 'playing' | 'round-over'
 
@@ -87,8 +148,11 @@ export interface HangmanState {
   game: 'forca'
   round: number
   phase: HangmanPhase
-  word: string
+  /** 1 palavra, ou 2 relacionadas empilhadas na TV. */
+  words: string[]
   category: string
+  /** Palavras já usadas nas rodadas anteriores (sem repetir). */
+  usedWords: string[]
   usedLetters: string[]
   wrongLetters: string[]
   wrongWordGuesses: string[]
@@ -106,8 +170,9 @@ export interface HangmanPublicState {
   round: number
   phase: HangmanPhase
   category: string
-  /** Letras reveladas; null = ainda escondida. */
-  maskedWord: (string | null)[]
+  /** Uma linha por palavra; letras reveladas, null = ainda escondida. */
+  maskedWords: (string | null)[][]
+  wordCount: number
   usedLetters: string[]
   wrongLetters: string[]
   errorsByPlayer: Record<string, number>
@@ -127,9 +192,14 @@ export function toPublicState(state: HangmanState): HangmanPublicState {
     round: state.round,
     phase: state.phase,
     category: state.category,
-    maskedWord: state.word
-      .split('')
-      .map((letter) => (over || state.usedLetters.includes(letter) ? letter : null)),
+    maskedWords: state.words.map((word) =>
+      word
+        .split('')
+        .map((letter) =>
+          over || state.usedLetters.includes(letter) ? letter : null,
+        ),
+    ),
+    wordCount: state.words.length,
     usedLetters: state.usedLetters,
     wrongLetters: state.wrongLetters,
     errorsByPlayer: state.errorsByPlayer,
@@ -138,7 +208,7 @@ export function toPublicState(state: HangmanState): HangmanPublicState {
     scores: state.scores,
     lastMessage: state.lastMessage,
     winnerId: state.winnerId,
-    revealedWord: over ? state.word : null,
+    revealedWord: over ? state.words.join(' + ') : null,
   }
 }
 
@@ -150,9 +220,26 @@ export function isHangmanPublicState(value: unknown): value is HangmanPublicStat
   )
 }
 
-function pickWord(previousWord: string | null): WordEntry {
-  const options = WORDS.filter((entry) => entry.word !== previousWord)
-  return options[Math.floor(Math.random() * options.length)]
+/** Probabilidade de a rodada vir com 2 palavras empilhadas. */
+export const DOUBLE_WORD_CHANCE = 1 / 3
+
+function pickWords(usedWords: string[]): { words: string[]; category: string } {
+  const fresh = WORDS.filter((entry) => !usedWords.includes(entry.word))
+  const pool = fresh.length >= 12 ? fresh : WORDS
+  const double = Math.random() < DOUBLE_WORD_CHANCE
+  if (double) {
+    // Duas palavras relacionadas: mesma categoria.
+    const categories = [...new Set(pool.map((entry) => entry.category))]
+    const category =
+      categories[Math.floor(Math.random() * categories.length)]
+    const options = pool.filter((entry) => entry.category === category)
+    const first = options[Math.floor(Math.random() * options.length)]
+    const rest = options.filter((entry) => entry.word !== first.word)
+    const second = rest[Math.floor(Math.random() * rest.length)]
+    if (second) return { words: [first.word, second.word], category }
+  }
+  const entry = pool[Math.floor(Math.random() * pool.length)]
+  return { words: [entry.word], category: entry.category }
 }
 
 export function createRound(options: {
@@ -160,18 +247,22 @@ export function createRound(options: {
   players: Player[]
   scores: Record<string, number>
   currentPlayerId: string | null
-  previousWord: string | null
+  previousUsedWords?: string[]
 }): HangmanState {
-  const { word, category } = pickWord(options.previousWord)
+  const previousUsed = options.previousUsedWords ?? []
+  const { words, category } = pickWords(previousUsed)
   const firstPlayer =
     options.players.find((p) => p.id === options.currentPlayerId) ??
     options.players[0]
+  const doubleNote =
+    words.length === 2 ? ' Rodada dupla: duas palavras relacionadas!' : ''
   return {
     game: 'forca',
     round: options.round,
     phase: 'playing',
-    word,
+    words,
     category,
+    usedWords: [...previousUsed, ...words],
     usedLetters: [],
     wrongLetters: [],
     wrongWordGuesses: [],
@@ -179,8 +270,8 @@ export function createRound(options: {
     currentPlayerId: firstPlayer?.id ?? null,
     scores: { ...options.scores },
     lastMessage: firstPlayer
-      ? `Rodada ${options.round}! Vez de ${firstPlayer.name}.`
-      : `Rodada ${options.round}!`,
+      ? `Rodada ${options.round}!${doubleNote} Vez de ${firstPlayer.name}.`
+      : `Rodada ${options.round}!${doubleNote}`,
     winnerId: null,
   }
 }
@@ -227,7 +318,13 @@ function normalize(text: string): string {
 }
 
 function isWordComplete(state: HangmanState): boolean {
-  return state.word.split('').every((letter) => state.usedLetters.includes(letter))
+  return state.words.every((word) =>
+    word.split('').every((letter) => state.usedLetters.includes(letter)),
+  )
+}
+
+function joinedWords(state: HangmanState): string {
+  return state.words.join(' + ')
 }
 
 /**
@@ -274,7 +371,7 @@ export function applyGuess(
       next.phase = 'round-over'
       next.winnerId = null
       next.currentPlayerId = null
-      next.lastMessage += ` Todos foram enforcados! A palavra era ${next.word}.`
+      next.lastMessage += ` Todos foram enforcados! ${next.words.length === 2 ? 'As palavras eram' : 'A palavra era'} ${joinedWords(next)}.`
     } else {
       next.currentPlayerId = nextId
       if (nextId !== playerId) {
@@ -289,15 +386,18 @@ export function applyGuess(
     if (!letter || next.usedLetters.includes(letter)) return null
     next.usedLetters.push(letter)
 
-    if (next.word.includes(letter)) {
-      const occurrences = next.word.split('').filter((l) => l === letter).length
+    if (next.words.some((word) => word.includes(letter))) {
+      const occurrences = next.words
+        .join('')
+        .split('')
+        .filter((l) => l === letter).length
       const points = occurrences * POINTS_PER_LETTER
       addPoints(points)
       if (isWordComplete(next)) {
         addPoints(POINTS_COMPLETING_WORD)
         next.phase = 'round-over'
         next.winnerId = playerId
-        next.lastMessage = `${player.name} completou a palavra ${next.word}! +${POINTS_COMPLETING_WORD} de bônus. 🏆`
+        next.lastMessage = `${player.name} completou ${next.words.length === 2 ? 'as palavras' : 'a palavra'} ${joinedWords(next)}! +${POINTS_COMPLETING_WORD} de bônus. 🏆`
       } else {
         // Acertou: continua jogando.
         next.lastMessage = `${player.name} acertou a letra ${letter}! +${points} pontos. Joga de novo! 🎯`
@@ -313,11 +413,14 @@ export function applyGuess(
   // Chute da palavra inteira
   const guess = normalize(action.word)
   if (!guess || next.wrongWordGuesses.includes(guess)) return null
-  if (guess === next.word) {
+  if (
+    guess === next.words.join('') ||
+    guess === [...next.words].reverse().join('')
+  ) {
     addPoints(POINTS_WORD_GUESS)
     next.phase = 'round-over'
     next.winnerId = playerId
-    next.lastMessage = `${player.name} chutou a palavra inteira: ${next.word}! +${POINTS_WORD_GUESS} pontos. 🏆`
+    next.lastMessage = `${player.name} chutou ${next.words.length === 2 ? 'as palavras' : 'a palavra inteira'}: ${joinedWords(next)}! +${POINTS_WORD_GUESS} pontos. 🏆`
   } else {
     next.wrongWordGuesses.push(guess)
     next.lastMessage = `${player.name} chutou “${guess}”… não é essa. ❌`
